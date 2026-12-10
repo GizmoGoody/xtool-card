@@ -191,13 +191,12 @@ const CAMERA_CSS = `
     column-gap: var(--feature-column-gap, var(--ha-card-feature-column-gap, var(--ha-card-feature-gap, 12px)));
   }
   .sections > .line { min-width: 0; }
-  .sections > .line.whole, .sections > .spacer { grid-column: 1 / -1; }
+  .sections > .line.whole { grid-column: 1 / -1; }
   .sections > .line.first { grid-column-start: 1; }
   /* Every camera's controls in the top row: each half narrows its items rather than dropping any */
   .sections > .line.squeeze > *, .sections > .line.squeeze > .group > * { min-width: 0 !important; }
   /* Within a cell, keys are as far apart as in any feature */
   .sections > .line { column-gap: var(--feature-button-spacing, 12px); }
-  .sections > .spacer { height: calc(var(--rows) * var(--feature-height, 42px) + (var(--rows) - 1) * var(--ha-card-feature-gap, 12px)); }
   .line > *, .line > .group > * { height: var(--feature-height, 42px); }
 `;
 
@@ -397,7 +396,6 @@ export class XtoolCameras extends XtoolFeature {
   private _lights = new Map<string, LightRow>();
   // The sections' cells, made once and kept (see _layout)
   private _cells: HTMLElement[] = [];
-  private _spacer?: HTMLElement;
   private _sizer: ResizeObserver;
   private _laidOutAt?: number;
   private _keyItems: Element[] = [];
@@ -859,7 +857,7 @@ export class XtoolCameras extends XtoolFeature {
 
   /**
    * The chosen controls below the picture, in a grid of two columns, so a
-   * camera switch moves nothing that stays:
+   * camera switch moves nothing that stays above the shown camera's own:
    * - Every camera: the units every camera has, first, never moving: with
    *   more than one camera, the top row alone, in the order chosen, split
    *   between its two halves.
@@ -869,8 +867,8 @@ export class XtoolCameras extends XtoolFeature {
    * a cell, a row of its own (see fitRow): half the width, or the whole
    * width when it does not fit in half. Keys next to keys, and inputs next
    * to inputs, share a cell while they fit in half. The camera's own cells
-   * take as many rows as the camera with the most (an empty space below the
-   * fewer), so nothing below the feature moves. When the every-camera cells
+   * take only the rows they need: a camera with fewer leaves no empty rows,
+   * and they come back with a camera that fills them. When the every-camera cells
    * leave the right half of their last row free and each camera's own
    * controls fit in one half, the shown camera's cell takes that half.
    */
@@ -941,7 +939,6 @@ export class XtoolCameras extends XtoolFeature {
     if (every.length + Math.max(0, ...owns.map((own) => own.length)) === 1) for (const cell of [...every, ...owns.flat()]) cell.span = 2;
     const halfFree = every.length > 0 && rowsOf([...every, { span: 1 }]) === rowsOf(every);
     const share = halfFree && owns.every((own) => own.length <= 1 && (own[0]?.span ?? 1) === 1);
-    const spare = share ? 0 : Math.max(0, ...owns.map((own) => rowsOf(own))) - rowsOf(mine);
     const lines: HTMLElement[] = [...every, ...mine].map((cell, i) => {
       const line = this._cells[i] ??= Object.assign(document.createElement("div"), { className: "row line" });
       line.classList.toggle("whole", cell.span === 2);
@@ -954,11 +951,6 @@ export class XtoolCameras extends XtoolFeature {
       line.classList.toggle("flow", items.some((item) => item.classList.contains("group")));
       return line;
     });
-    if (spare) {
-      this._spacer ??= Object.assign(document.createElement("div"), { className: "spacer" });
-      this._spacer.style.setProperty("--rows", String(spare));
-      lines.push(this._spacer);
-    }
     showSlides(box, lines);
     this._fitter.fit([...box.children].filter((line): line is HTMLElement => line.classList.contains("line")));
   }

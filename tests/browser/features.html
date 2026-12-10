@@ -891,6 +891,8 @@
     check("additional camera", extraTop().querySelectorAll('.key[data-key^="camera."]').length === 3 && inputsOf(extraCams).startsWith("crop:uncropped,numeric-input:slider=number.p2_overview_exposure"),
       `the camera buttons, Crop and Exposure stay the every-camera controls (${inputsOf(extraCams)})`);
     const overviewExtraPlaces = extraPlaces();
+    const sectionsHeight = () => Math.round(extraCams.shadowRoot.querySelector(".sections").getBoundingClientRect().height);
+    const extraOverviewHeight = sectionsHeight();
     keyNamed(extraCams, "camera.garage").click();
     await wait(80);
     const garageImage = extraCams.shadowRoot.querySelector(".shot hui-image");
@@ -902,6 +904,9 @@
       && cropMenu(extraCams)?.options.map((o) => o.value).join() === "uncropped,custom" && cropMenu(extraCams).value === "uncropped"
       && garageExposure?.hass.states[garageExposure.context.entity_id].state === "unavailable" && extraPlaces() === overviewExtraPlaces,
       `with it shown: the camera buttons, Crop (Uncropped and Custom) and Exposure, unavailable as it has no exposure entity, in the same places (${inputsOf(extraCams)})`);
+    const garageHeight = sectionsHeight();
+    check("additional camera, rows", garageHeight < extraOverviewHeight && !extraCams.shadowRoot.querySelector(".sections > .spacer"),
+      `no empty rows below its controls: the controls take less height (${garageHeight} of ${extraOverviewHeight} px)`);
     // Crop on the additional camera: the card zooms its picture. The corners tapped mark a crop taller than
     // square on a 4:3 picture, so the box is square, widened around the crop, with the picture centered in
     // it (its top a sixth of its height lower): about -50%, -83.3%, scale 2.67
@@ -947,6 +952,7 @@
     await wait(80);
     check("additional camera", extraShot.style.aspectRatio === "" && zoomOf(extraCams.shadowRoot.querySelector(".shot hui-image")) === "",
       "the laser's camera shows in its own shape, uncropped by the card");
+    check("additional camera, rows", sectionsHeight() === extraOverviewHeight, `the overview camera's own rows come back (${sectionsHeight()} of ${extraOverviewHeight} px)`);
     // Its own view: Live for the additional camera, Auto for the laser's cameras
     const liveExtra = addFeature({ type: "custom:xtool-cameras", camera: "additional", additional_camera: { entity: "camera.garage", view: "live" }, camera_view: "auto" },
       { hass: extraHass, entityId: "sensor.p2_status" });
