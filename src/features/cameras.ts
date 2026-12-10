@@ -41,6 +41,14 @@ function cropAspect(crop: number, camera: number, keep: boolean): number {
 }
 // The additional camera's id in the feature's options (camera: additional)
 const ADDITIONAL = "additional";
+
+/** The additional camera's settings (additional_camera: entity, exposure, view), or undefined. */
+function additionalOf(config?: Config): { entity?: string; exposure?: string; view?: "auto" | "live" } | undefined {
+  const extra = config?.additional_camera;
+  if (!extra || typeof extra !== "object") return undefined;
+  const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+  return { entity: text(extra.entity), exposure: text(extra.exposure), view: extra.view === "live" ? "live" : extra.view === "auto" ? "auto" : undefined };
+}
 // The additional camera's crop zooms only the picture inside Home
 // Assistant's image (its snapshot, or its live stream), not its loading
 // spinner, by the transform the card sets in --xtool-zoom (see _applyZoom)
@@ -213,12 +221,12 @@ export class XtoolCameras extends XtoolFeature {
    * additional camera (a camera from another integration), when one is set.
    */
   static camerasOf(device: Device, hass: HomeAssistant | undefined, config?: Config): Camera[] {
-    const entityId = config?.additional_camera;
-    if (typeof entityId !== "string" || !entityId.startsWith("camera.") || device.cameras.some((c) => c.entityId === entityId)) return device.cameras;
+    const extra = additionalOf(config);
+    const entityId = extra?.entity;
+    if (!entityId?.startsWith("camera.") || device.cameras.some((c) => c.entityId === entityId)) return device.cameras;
     const label = entityName(hass, entityId) ?? "Camera";
     // Its exposure: the entity Exposure changes while it is shown
-    const exposure = config?.additional_camera_exposure;
-    const settings: Record<string, string> = typeof exposure === "string" && exposure ? { exposure } : {};
+    const settings: Record<string, string> = extra?.exposure ? { exposure: extra.exposure } : {};
     return [...device.cameras, { entityId, key: ADDITIONAL, id: ADDITIONAL, label, settings, overlays: [], additional: true }];
   }
 
@@ -280,25 +288,29 @@ export class XtoolCameras extends XtoolFeature {
             selector: { select: { mode: "dropdown", options: cameras.map((camera) => ({ value: camera.id, label: entityName(hass, camera.entityId) ?? camera.label })) } },
           },
           {
-            name: "additional_camera", label: "Additional camera",
-            helper: "A camera from another integration, shown with the laser's cameras.",
-            selector: { entity: { domain: "camera", exclude_entities: device.cameras.map((camera) => camera.entityId) } },
-          },
-          ...(c.additional_camera ? [{
-            name: "additional_camera_exposure", label: "Additional camera exposure",
-            helper: "The setting that Exposure changes while the additional camera is shown. Without one, Exposure is unavailable for it.",
-            selector: { entity: { domain: ["number", "input_number"] } },
-          }, {
-            name: "additional_camera_view", label: "Additional camera view",
-            helper: "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
-            selector: select(CAMERA_VIEWS),
-          }] : []),
-          {
             name: "camera_view", label: "Camera view",
-            helper: c.additional_camera
-              ? "For the laser's cameras. Auto: snapshots that Home Assistant refreshes. Live: the camera's stream."
-              : "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
+            helper: "For the laser's cameras. Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
             selector: select(CAMERA_VIEWS),
+          },
+          {
+            type: "expandable", name: "additional_camera", title: "Additional camera", icon: "mdi:camera-plus-outline",
+            schema: [
+              {
+                name: "entity", label: "Camera",
+                helper: "A camera from another integration, shown with the laser's cameras.",
+                selector: { entity: { domain: "camera", exclude_entities: device.cameras.map((camera) => camera.entityId) } },
+              },
+              {
+                name: "exposure", label: "Exposure",
+                helper: "The setting that Exposure changes while this camera is shown. Without one, Exposure is unavailable for it.",
+                selector: { entity: { domain: ["number", "input_number"] } },
+              },
+              {
+                name: "view", label: "Camera view",
+                helper: "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
+                selector: select(CAMERA_VIEWS),
+              },
+            ],
           },
           ...controlsFields,
           displayField(),
@@ -331,10 +343,9 @@ export class XtoolCameras extends XtoolFeature {
           : (XtoolCameras.defaults ?? []).filter((id) => values.includes(id));
         const data: Config = {
           camera: ids.includes(c.camera) ? c.camera : ids[0],
-          ...(typeof c.additional_camera === "string" && c.additional_camera ? { additional_camera: c.additional_camera } : {}),
-          ...(c.additional_camera && typeof c.additional_camera_exposure === "string" && c.additional_camera_exposure
-            ? { additional_camera_exposure: c.additional_camera_exposure } : {}),
-          ...(c.additional_camera ? { additional_camera_view: c.additional_camera_view === "live" ? "live" : "auto" } : {}),
+          additional_camera: (({ entity, exposure, view } = {}) => ({
+            ...(entity ? { entity } : {}), ...(exposure ? { exposure } : {}), view: view ?? "auto",
+          }))(additionalOf(c)),
           camera_view: c.camera_view === "live" ? "live" : "auto",
           ...rest, controls, keep_aspect_ratio: c.keep_aspect_ratio === true, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
         };
@@ -344,10 +355,12 @@ export class XtoolCameras extends XtoolFeature {
       },
       save: (data) => {
         const { all_cameras: all, per_camera: per, ...rest } = data;
-        // Its exposure and view go with the additional camera
-        if (!rest.additional_camera) {
-          delete rest.additional_camera_exposure;
-          delete rest.additional_camera_view;
+        // The additional camera's settings go with it
+        if (!rest.additional_camera?.entity) delete rest.additional_camera;
+        else {
+          // In the form's order
+          const { entity, exposure, view } = rest.additional_camera;
+          rest.additional_camera = { entity, ...(exposure ? { exposure } : {}), view: view === "live" ? "live" : "auto" };
         }
         if (!all && !per) return rest;
         return { ...rest, controls: [...(all ?? []), ...(per ?? [])] };
@@ -966,7 +979,7 @@ export class XtoolCameras extends XtoolFeature {
 
   /** The shown camera's view: the additional camera has its own. */
   private get _view(): string {
-    const view = this._shownCamera?.additional ? this._config?.additional_camera_view : this._config?.camera_view;
+    const view = this._shownCamera?.additional ? additionalOf(this._config)?.view : this._config?.camera_view;
     return view === "live" ? "live" : "auto";
   }
 
