@@ -6,7 +6,7 @@
 // cards; the card asks the card helpers for one, as it does for the tile card.
 import { html, render, unsafeCSS, type CSSResultGroup, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED, TIME_FORMATS } from "../const";
-import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
+import { adopt, entityName, fire, select, sheetOf, type Config, type HomeAssistant } from "../ha";
 import { controlOf, CONTROLS, type Control } from "../machine/controls";
 import { changedFor, deviceOf, phaseNow, type Camera, type Device } from "../machine/device";
 import { lookColor, lookKind, lookName, lookOf } from "../machine/overlays";
@@ -41,6 +41,10 @@ function cropAspect(crop: number, camera: number, keep: boolean): number {
 }
 // The additional camera's id in the feature's options (camera: additional)
 const ADDITIONAL = "additional";
+// The additional camera's crop zooms only the picture inside Home
+// Assistant's image (its snapshot, or its live stream), not its loading
+// spinner, by the transform the card sets in --xtool-zoom (see _applyZoom)
+const ZOOM_SHEET = sheetOf(`img, ha-camera-stream { transform: var(--xtool-zoom, none); transform-origin: 0 0; }`);
 
 // The camera's controls that are Home Assistant's own features (and the
 // close camera's light), among its keys: each only for a camera that has
@@ -121,7 +125,10 @@ const CAMERA_CSS = `
     border-radius: var(--feature-border-radius, 12px); overflow: hidden; background: #111;
     margin-bottom: var(--ha-card-feature-gap, 12px);
   }
-  .shot hui-image { display: block; transform-origin: 0 0; }
+  .shot hui-image { display: block; }
+  /* A zoomed crop: the box takes the crop's shape, and the picture is centered in it */
+  .shot.zoomed { display: flex; flex-direction: column; justify-content: center; }
+  .shot.zoomed hui-image { flex: none; width: 100%; }
   .shot.cropping { cursor: crosshair; }
   .slide.select ha-control-select-menu {
     box-sizing: border-box; display: block; width: 100%; min-width: 0;
@@ -1365,10 +1372,22 @@ export class XtoolCameras extends XtoolFeature {
     const aspect = zoom && cropAspect((zoom.share.w / zoom.share.h) * zoom.camera, zoom.camera, this._keepShape);
     const shown = zoom && shownArea(zoom.share, aspect! / zoom.camera);
     const cropped = !!shown && (shown.w < 0.999 || shown.h < 0.999);
-    const transform = cropped ? `translate(${(-shown!.x / shown!.w) * 100}%, ${(-shown!.y / shown!.w) * 100}%) scale(${1 / shown!.w})` : "";
-    if (image.style.transform !== transform) image.style.transform = transform;
+    // Only the picture is zoomed, inside Home Assistant's image (see
+    // ZOOM_SHEET), so its loading spinner keeps its size and place. The
+    // image is centered in the box: a box taller than the picture leaves
+    // its top lower by half the difference, which the zoom takes back
+    const scale = cropped ? 1 / shown!.w : 1;
+    const lower = cropped ? (zoom!.camera / aspect! - 1) / 2 : 0;
+    const transform = cropped ? `translate(${-shown!.x * scale * 100}%, ${-(lower + shown!.y * scale) * 100}%) scale(${scale})` : "";
+    if (image.shadowRoot) adopt(image.shadowRoot, ZOOM_SHEET);
+    else if (transform) Promise.resolve(image.updateComplete).then(() => this._applyZoom());
+    if (image.style.getPropertyValue("--xtool-zoom") !== transform) {
+      if (transform) image.style.setProperty("--xtool-zoom", transform);
+      else image.style.removeProperty("--xtool-zoom");
+    }
     const ratio = cropped ? String(aspect) : "";
     if (this._shot.style.aspectRatio !== ratio) this._shot.style.aspectRatio = ratio;
+    this._shot.classList.toggle("zoomed", cropped);
   }
 
   /** Keep camera aspect ratio: a custom crop shows in the camera's own shape. */

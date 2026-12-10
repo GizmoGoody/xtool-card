@@ -903,25 +903,39 @@
       && garageExposure?.hass.states[garageExposure.context.entity_id].state === "unavailable" && extraPlaces() === overviewExtraPlaces,
       `with it shown: the camera buttons, Crop (Uncropped and Custom) and Exposure, unavailable as it has no exposure entity, in the same places (${inputsOf(extraCams)})`);
     // Crop on the additional camera: the card zooms its picture. The corners tapped mark a crop taller than
-    // square on a 4:3 picture, so the box is square, widened around the crop: about -50%, -66.7%, scale 2.67
-    const transformOf = (image) => (image.style.transform.match(/-?[\d.]+/g) ?? []).map(Number);
+    // square on a 4:3 picture, so the box is square, widened around the crop, with the picture centered in
+    // it (its top a sixth of its height lower): about -50%, -83.3%, scale 2.67
+    // The zoom is set on the picture inside Home Assistant's image only (its spinner keeps its size)
+    const zoomOf = (image) => image.style.getPropertyValue("--xtool-zoom");
+    const transformOf = (image) => (zoomOf(image).match(/-?[\d.]+/g) ?? []).map(Number);
     const near = (values, expected) => values.length === expected.length && values.every((v, i) => Math.abs(v - expected[i]) < (i === 2 ? 0.05 : 1.5));
     // A box's aspect ratio as a number (the browser writes 1 as "1 / 1")
     const ratioOf = (el) => el.style.aspectRatio.split("/").map(Number).reduce((a, b) => a / b);
-    const zoomedIn = (image = garageImage) => near(transformOf(image), [-50, -66.67, 2.67]) && Math.abs(ratioOf(extraShot) - 1) < 0.01;
+    const zoomedIn = (image = garageImage) => near(transformOf(image), [-50, -83.33, 2.67]) && Math.abs(ratioOf(extraShot) - 1) < 0.01;
     cropMenu(extraCams).choose("custom");
     check("additional camera, crop", extraHass.calls.length === 0 && hintOf(extraCams) === "Tap two opposite corners of the crop area" && cropMenu(extraCams).value === "custom",
       "Custom with no custom crop yet: marking at once, nothing sent to the camera");
     tapPicture(extraCams, 0.25, 0.25);
     tapPicture(extraCams, 0.5, 0.75);
     check("additional camera, crop", extraHass.calls.length === 0 && zoomedIn() && hintOf(extraCams) === "" && cornersOf(extraCams) === 0,
-      `the second corner applies the crop at once: the picture zoomed to it (${garageImage.style.transform})`);
+      `the second corner applies the crop at once: the picture zoomed to it (${zoomOf(garageImage)})`);
+    const zoomedBox = garageImage.getBoundingClientRect(), zoomedShot = extraShot.getBoundingClientRect();
+    check("additional camera, crop", Math.abs((zoomedBox.top + zoomedBox.bottom) / 2 - (zoomedShot.top + zoomedShot.bottom) / 2) < 1
+      && garageImage.shadowRoot.adoptedStyleSheets.some((sheet) => [...sheet.cssRules].some((rule) => rule.cssText.includes("--xtool-zoom")))
+      && !garageImage.style.transform,
+      "only the picture inside Home Assistant's image is zoomed (its spinner keeps its size), the image centered in the box");
+    // Measured: the area shown (from 0.1875, 0.25 of the picture, 0.375 wide) starts at the box's top left and fills its width
+    const zoomedImg = garageImage.shadowRoot.querySelector("img").getBoundingClientRect();
+    // (within 3 px: the taps land near, not exactly on, those shares; uncentered, it would be about a sixth of the picture off)
+    check("additional camera, crop", Math.abs(zoomedImg.left + 0.1875 * zoomedImg.width - zoomedShot.left) < 3
+      && Math.abs(zoomedImg.top + 0.25 * zoomedImg.height - zoomedShot.top) < 3 && Math.abs(0.375 * zoomedImg.width - zoomedShot.width) < 3,
+      `the crop shows from the box's top left, filling its width (${Math.round(zoomedImg.left + 0.1875 * zoomedImg.width - zoomedShot.left)}, ${Math.round(zoomedImg.top + 0.25 * zoomedImg.height - zoomedShot.top)})`);
     cropMenu(extraCams).choose("uncropped");
-    check("additional camera, crop", garageImage.style.transform === "" && cropMenu(extraCams).value === "uncropped", "Uncropped: the whole picture");
+    check("additional camera, crop", zoomOf(garageImage) === "" && cropMenu(extraCams).value === "uncropped", "Uncropped: the whole picture");
     cropMenu(extraCams).choose("custom");
     check("additional camera, crop", zoomedIn() && hintOf(extraCams) === "", "Custom brings the custom crop back");
     cropMenu(extraCams).choose("custom");
-    check("additional camera, crop", garageImage.style.transform === "" && hintOf(extraCams) === "Tap two opposite corners of the crop area", "Custom again: marking, on the uncropped picture");
+    check("additional camera, crop", zoomOf(garageImage) === "" && hintOf(extraCams) === "Tap two opposite corners of the crop area", "Custom again: marking, on the uncropped picture");
     cropMenu(extraCams).choose("uncropped");
     cropMenu(extraCams).choose("custom");
     check("additional camera, crop", zoomedIn(), "Uncropped while marking cancels it, keeping the custom crop");
@@ -931,14 +945,14 @@
     check("additional camera", extraOpened === "camera.garage", "a tap opens it");
     keyNamed(extraCams, "camera.p2_overview").click();
     await wait(80);
-    check("additional camera", extraShot.style.aspectRatio === "" && extraCams.shadowRoot.querySelector(".shot hui-image").style.transform === "",
+    check("additional camera", extraShot.style.aspectRatio === "" && zoomOf(extraCams.shadowRoot.querySelector(".shot hui-image")) === "",
       "the laser's camera shows in its own shape, uncropped by the card");
     keyNamed(extraCams, "camera.p2_close").click();
     await wait(40);
     keyNamed(extraCams, "camera.garage").click();
     await wait(80);
     check("additional camera, crop", zoomedIn(extraCams.shadowRoot.querySelector(".shot hui-image")),
-      `back from the close camera: the additional camera's own crop and shape (${extraShot.style.aspectRatio}, ${extraCams.shadowRoot.querySelector(".shot hui-image").style.transform})`);
+      `back from the close camera: the additional camera's own crop and shape (${extraShot.style.aspectRatio}, ${zoomOf(extraCams.shadowRoot.querySelector(".shot hui-image"))})`);
     // Keep camera aspect ratio: the crop shows in the camera's own shape (4:3), widened around it
     const kept = addFeature({ type: "custom:xtool-cameras", camera: "additional", additional_camera: "camera.garage", keep_aspect_ratio: true },
       { hass: extraHass, entityId: "sensor.p2_status" });
@@ -947,7 +961,7 @@
     cropMenu(kept).choose("custom");
     const keptShot = kept.shadowRoot.querySelector(".shot"), keptImage = keptShot.querySelector("hui-image");
     check("additional camera, keep shape", near(transformOf(keptImage), [-25, -50, 2]) && Math.abs(ratioOf(keptShot) - 4 / 3) < 0.01,
-      `the custom crop in the camera's 4:3 shape (${keptShot.style.aspectRatio}, ${keptImage.style.transform})`);
+      `the custom crop in the camera's 4:3 shape (${keptShot.style.aspectRatio}, ${zoomOf(keptImage)})`);
     const extraEditor = document.createElement("xtool-feature-editor");
     let extraFired;
     extraEditor.addEventListener("config-changed", (ev) => (extraFired = ev.detail.config));
