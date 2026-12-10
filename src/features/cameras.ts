@@ -7,7 +7,7 @@
 import { html, render, unsafeCSS, type CSSResultGroup, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED, TIME_FORMATS } from "../const";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { controlOf, CONTROLS } from "../machine/controls";
+import { controlOf, CONTROLS, type Control } from "../machine/controls";
 import { changedFor, deviceOf, phaseNow, type Camera, type Device } from "../machine/device";
 import { lookColor, lookKind, lookName, lookOf } from "../machine/overlays";
 import { CROP_ROLES } from "../machine/roles";
@@ -70,12 +70,40 @@ const CAMERA_PARTNERS: Record<string, string[]> = {
 // (the F2 Ultra UV's), and Custom
 const CROP = "crop";
 
+// How a camera crops: its crop preset select and uncropped crop (the
+// laser's cameras crop at the camera), or zoom (the additional camera's
+// picture is cropped by the card)
+type CameraCrop = { select?: string; uncropped?: Crop; zoom?: boolean };
+
+// The additional camera's custom crop, by its entity (shares of the
+// picture's box), and the ones with Custom chosen: kept in this browser
+// until the page is reloaded, as the Prusa Connect card keeps its crops
+interface Share { x: number; y: number; w: number; h: number }
+const ZOOMS = new Map<string, Share>();
+const ZOOMED = new Set<string>();
+// The smallest custom crop, as a share of the picture's box
+const MIN_SHARE = 0.02;
+
+/**
+ * The part of the box that shows for a crop: zoomed the same in both
+ * directions, so the whole crop shows, widened or heightened to the box's
+ * shape and centered on the crop as far as the picture reaches.
+ */
+function shownArea(crop: Share): Share {
+  let w = Math.max(crop.w, crop.h), h = w;
+  if (w > 1) [w, h] = [1, 1];
+  const start = (from: number, length: number, size: number) => Math.min(1 - size, Math.max(0, from + length / 2 - size / 2));
+  return { x: start(crop.x, crop.w, w), y: start(crop.y, crop.h, h), w, h };
+}
+
 /**
  * A camera's crop, when it has the four crop numbers: its crop preset
  * select (the P2's), and the crop that shows its uncropped picture (the
  * model's crop reset). A camera without either has no Crop selector.
  */
-function cropOf(profile: Device["profile"], camera: Camera): { select?: string; uncropped?: Crop } | undefined {
+function cropOf(profile: Device["profile"], camera: Camera): CameraCrop | undefined {
+  // The additional camera: the card crops its picture itself (see _applyZoom)
+  if (camera.additional) return { zoom: true };
   if (!CROP_ROLES.every((role) => camera.settings[role])) return undefined;
   const select = camera.settings.crop, uncropped = profile.cropReset[camera.key];
   return select || uncropped ? { select, uncropped } : undefined;
@@ -98,7 +126,7 @@ const CAMERA_CSS = `
     border-radius: var(--feature-border-radius, 12px); overflow: hidden; background: #111;
     margin-bottom: var(--ha-card-feature-gap, 12px);
   }
-  .shot hui-image { display: block; }
+  .shot hui-image { display: block; transform-origin: 0 0; }
   .shot.cropping { cursor: crosshair; }
   .slide.select ha-control-select-menu {
     box-sizing: border-box; display: block; width: 100%; min-width: 0;
@@ -186,7 +214,10 @@ export class XtoolCameras extends XtoolFeature {
     const entityId = config?.additional_camera;
     if (typeof entityId !== "string" || !entityId.startsWith("camera.") || device.cameras.some((c) => c.entityId === entityId)) return device.cameras;
     const label = entityName(hass, entityId) ?? "Camera";
-    return [...device.cameras, { entityId, key: ADDITIONAL, id: ADDITIONAL, label, settings: {}, overlays: [], additional: true }];
+    // Its exposure: the entity Exposure changes while it is shown
+    const exposure = config?.additional_camera_exposure;
+    const settings: Record<string, string> = typeof exposure === "string" && exposure ? { exposure } : {};
+    return [...device.cameras, { entityId, key: ADDITIONAL, id: ADDITIONAL, label, settings, overlays: [], additional: true }];
   }
 
   /** What the cameras offer, in order, each setting named as its first camera's entity. */
@@ -251,6 +282,11 @@ export class XtoolCameras extends XtoolFeature {
             helper: "A camera from another integration, shown with the laser's cameras, in the same space as their picture.",
             selector: { entity: { domain: "camera", exclude_entities: device.cameras.map((camera) => camera.entityId) } },
           },
+          ...(c.additional_camera ? [{
+            name: "additional_camera_exposure", label: "Additional camera exposure",
+            helper: "The setting that Exposure changes while the additional camera is shown. Without one, Exposure is unavailable for it.",
+            selector: { entity: { domain: ["number", "input_number"] } },
+          }] : []),
           {
             name: "camera_view", label: "Camera view",
             helper: "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
@@ -283,6 +319,8 @@ export class XtoolCameras extends XtoolFeature {
         const data: Config = {
           camera: ids.includes(c.camera) ? c.camera : ids[0],
           ...(typeof c.additional_camera === "string" && c.additional_camera ? { additional_camera: c.additional_camera } : {}),
+          ...(c.additional_camera && typeof c.additional_camera_exposure === "string" && c.additional_camera_exposure
+            ? { additional_camera_exposure: c.additional_camera_exposure } : {}),
           camera_view: c.camera_view === "live" ? "live" : "auto",
           ...rest, controls, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
         };
@@ -292,6 +330,8 @@ export class XtoolCameras extends XtoolFeature {
       },
       save: (data) => {
         const { all_cameras: all, per_camera: per, ...rest } = data;
+        // Its exposure goes with the additional camera
+        if (!rest.additional_camera) delete rest.additional_camera_exposure;
         if (!all && !per) return rest;
         return { ...rest, controls: [...(all ?? []), ...(per ?? [])] };
       },
@@ -302,6 +342,8 @@ export class XtoolCameras extends XtoolFeature {
   static has(device: Device, hass: HomeAssistant | undefined, camera: Camera, id: string, cameras = device.cameras): boolean {
     if (id === "camera_buttons" || id === "camera_toggle") return cameras.length > 1;
     if (id === CROP) return !!cropOf(device.profile, camera);
+    // Exposure stays in place on the additional camera: unavailable while it has no exposure entity
+    if (id === "exposure" && camera.additional) return true;
     const { light, part } = lightPart(id) ?? {};
     const role = controlOf(light ?? id)?.role;
     const entityId = role ? camera.settings[role] : undefined;
@@ -346,6 +388,8 @@ export class XtoolCameras extends XtoolFeature {
   // marked): taps wait until a picture of it arrives (see _arrived)
   private _waiting?: { before: string; changed: boolean; text: string; timer: ReturnType<typeof setTimeout> };
   private _cropSlides = new Map<string, HTMLElement>();
+  // Controls shown unavailable (see _unavailableSlide)
+  private _unavailable = new Map<string, HTMLElement>();
   private _menuLoading = false;
   private _down?: { x: number; y: number };
   private _tapped?: number;
@@ -453,7 +497,7 @@ export class XtoolCameras extends XtoolFeature {
 
   /** The additional camera, outside the laser's entities. */
   protected override _watched(): string[] {
-    return this._cameras.filter((camera) => camera.additional).map((camera) => camera.entityId);
+    return this._cameras.filter((camera) => camera.additional).flatMap((camera) => [camera.entityId, ...Object.values(camera.settings)]);
   }
 
   /** The cameras shown: the laser's and the additional camera (see camerasOf). */
@@ -727,6 +771,7 @@ export class XtoolCameras extends XtoolFeature {
     const { light, part } = lightPart(id) ?? {};
     const control = controlOf(light ?? id)!;
     const entityId = camera.settings[control.role];
+    if (!entityId && camera.additional && id === "exposure") return this._unavailableSlide(control);
     if (!entityId || !shows(this._hass!.states[entityId])) return [];
     if (light) {
       if (!this._lights.has(entityId)) this._lights.set(entityId, new LightRow(this, entityId, control));
@@ -736,6 +781,24 @@ export class XtoolCameras extends XtoolFeature {
     }
     const slide = slideOf(this._slides, entityId, inputOf(control));
     (slide.firstChild as HTMLElement & Config).hass = this._hass;
+    return [slide];
+  }
+
+  /**
+   * A control the shown camera has no entity for (the additional camera's
+   * Exposure, until one is set): Home Assistant's feature for it, as for an
+   * entity that is unavailable, in its place. It is the laser camera's
+   * feature for that control, shown with that entity unavailable.
+   */
+  private _unavailableSlide(control: Control): Element[] {
+    const entityId = this._device.cameras.map((camera) => camera.settings[control.role]).find(Boolean);
+    const stateObj = entityId ? this._hass!.states[entityId] : undefined;
+    if (!entityId || !stateObj) return [];
+    const slide = slideOf(this._unavailable, entityId, inputOf(control));
+    const states = new Proxy(this._hass!.states, {
+      get: (target, key) => (key === entityId ? { ...stateObj, state: "unavailable" } : Reflect.get(target, key)),
+    });
+    (slide.firstChild as HTMLElement & Config).hass = Object.create(this._hass!, { states: { value: states } });
     return [slide];
   }
 
@@ -985,6 +1048,7 @@ export class XtoolCameras extends XtoolFeature {
     if (this._marking?.camera === camera.entityId) return CUSTOM;
     const crop = cropOf(this._device.profile, camera);
     if (!crop) return undefined;
+    if (crop.zoom) return ZOOMED.has(camera.entityId) ? CUSTOM : UNCROPPED;
     if (crop.select) {
       const stateObj = this._hass!.states[crop.select];
       return shows(stateObj) ? stateObj.state : undefined;
@@ -1052,7 +1116,7 @@ export class XtoolCameras extends XtoolFeature {
       this._cropSlides.set(camera.entityId, slide);
     }
     const name = entityName(this._hass, crop.select) ?? (CONTROLS.crop.name as string);
-    const usable = this._usable(camera.entityId) && (crop.select ? this._usable(crop.select) : !!this._cropNow(camera));
+    const usable = this._usable(camera.entityId) && (crop.zoom || (crop.select ? this._usable(crop.select) : !!this._cropNow(camera)));
     Object.assign(slide.firstElementChild as HTMLElement & Config, { label: name, options, value, disabled: !usable });
     nameItem(slide, name);
     return [slide];
@@ -1070,12 +1134,15 @@ export class XtoolCameras extends XtoolFeature {
     if (!camera || !crop) return;
     if (option === CUSTOM) {
       const kept = CUSTOM_CROPS.get(entityId);
-      if (!this._marking && this._cropChoice(camera) !== CUSTOM && kept) this._sendCrop(entityId, kept);
-      else this._startMarking(camera, crop);
+      if (this._marking || this._cropChoice(camera) === CUSTOM || !(crop.zoom ? ZOOMS.has(entityId) : kept)) this._startMarking(camera, crop);
+      else if (crop.zoom) this._zoom(entityId, true);
+      else this._sendCrop(entityId, kept!);
       return;
     }
     if (this._marking) this._stopMarking();
-    if (crop.select) {
+    if (crop.zoom) {
+      this._zoom(entityId, false);
+    } else if (crop.select) {
       if (this._hass!.states[crop.select]?.state !== option) this._hass!.callService("select", "select_option", { entity_id: crop.select, option });
     } else if (option === UNCROPPED && crop.uncropped && !this._isUncropped(this._cropNow(camera), crop.uncropped)) {
       this._sendCrop(entityId, crop.uncropped);
@@ -1088,11 +1155,19 @@ export class XtoolCameras extends XtoolFeature {
    * arrives. The choice and crop before are kept, to put back if marking
    * is cancelled.
    */
-  private _startMarking(camera: Camera, crop: { select?: string; uncropped?: Crop }): void {
+  private _startMarking(camera: Camera, crop: CameraCrop): void {
     if (this._marking?.camera !== camera.entityId) {
       this._marking = { camera: camera.entityId, option: crop.select ? this._hass!.states[crop.select]?.state : undefined, crop: this._cropNow(camera) };
     }
     this._clearCorners();
+    // The additional camera: its picture shows uncropped while marking (see _applyZoom)
+    if (crop.zoom) {
+      this._applyZoom();
+      this._showHint();
+      this._keysKey = undefined;
+      this._refresh();
+      return;
+    }
     const options: string[] = crop.select ? this._hass!.states[crop.select]?.attributes.options ?? [] : [];
     if (crop.select && options.includes(UNCROPPED)) {
       if (this._hass!.states[crop.select].state !== UNCROPPED) {
@@ -1114,6 +1189,7 @@ export class XtoolCameras extends XtoolFeature {
   private _stopMarking(redraw = true): void {
     this._marking = undefined;
     this._cropDone();
+    this._applyZoom();
     this._keysKey = undefined;
     if (redraw) this._refresh();
   }
@@ -1201,6 +1277,10 @@ export class XtoolCameras extends XtoolFeature {
   private _cropTap(ev: { clientX: number; clientY: number }): void {
     // The uncropped picture on its way: taps wait for it
     if (this._waiting) return;
+    if (this._shownCamera?.additional) {
+      this._zoomTap(ev);
+      return;
+    }
     const view = this._viewNow();
     const point = view && this._pointOf(ev, view);
     if (!point) return;
@@ -1230,6 +1310,53 @@ export class XtoolCameras extends XtoolFeature {
     this._sendCrop(entityId, crop);
     this._keysKey = undefined;
     this._refresh();
+  }
+
+  /** A tap while marking on the additional camera: a corner, as a share of the picture's box; the second applies the crop at once. */
+  private _zoomTap(ev: { clientX: number; clientY: number }): void {
+    const box = this._image?.getBoundingClientRect();
+    if (!box?.width || !box.height) return;
+    const point = { x: (ev.clientX - box.left) / box.width, y: (ev.clientY - box.top) / box.height, ...this._placeOf(ev) };
+    if (point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) return;
+    if (!this._first) {
+      this._first = point;
+      this._showCorner(0, point);
+      this._showArea(point, point);
+      this._showHint();
+      return;
+    }
+    const first = this._first;
+    const share = { x: Math.min(first.x, point.x), y: Math.min(first.y, point.y), w: Math.abs(point.x - first.x), h: Math.abs(point.y - first.y) };
+    if (share.w < MIN_SHARE || share.h < MIN_SHARE) return;
+    const entityId = this._marking!.camera;
+    ZOOMS.set(entityId, share);
+    this._stopMarking();
+    this._zoom(entityId, true);
+  }
+
+  /** The additional camera's custom crop on (Custom) or off (Uncropped). */
+  private _zoom(entityId: string, on: boolean): void {
+    if (on) ZOOMED.add(entityId);
+    else ZOOMED.delete(entityId);
+    this._applyZoom();
+    this._keysKey = undefined;
+    this._refresh();
+  }
+
+  /**
+   * Show the additional camera's custom crop while Custom is chosen and it
+   * is not being marked: Home Assistant's image is zoomed (only a
+   * transform, so its own layout never changes), the crop centered in the
+   * box as far as the picture reaches. The laser's cameras crop at the camera.
+   */
+  private _applyZoom(): void {
+    const image = this._image;
+    if (!image) return;
+    const camera = this._shownCamera;
+    const share = camera?.additional && ZOOMED.has(camera.entityId) && this._marking?.camera !== camera.entityId ? ZOOMS.get(camera.entityId) : undefined;
+    const shown = share && shownArea(share);
+    const transform = !shown || shown.w >= 1 ? "" : `translate(${(-shown.x / shown.w) * 100}%, ${(-shown.y / shown.w) * 100}%) scale(${1 / shown.w})`;
+    if (image.style.transform !== transform) image.style.transform = transform;
   }
 
   /** Taps wait, with this hint, until a picture of the crop sent arrives (see _arrived). */
@@ -1301,6 +1428,7 @@ export class XtoolCameras extends XtoolFeature {
     const shape = this._shownCamera?.additional ? shapeOf(this._device.id ?? "") : undefined;
     const ratio = shape ? `${shape.toFixed(4)}:1` : undefined;
     if (this._image.aspectRatio !== ratio) this._image.aspectRatio = ratio;
+    this._applyZoom();
     this._showHint();
     this._shot.setAttribute("aria-label", `${this._shownCamera?.label ?? ""} camera: ${this._marking ? "crop" : "open"}`);
     this._watchPictures();

@@ -238,6 +238,9 @@ window.makeHass = (changes = {}) => {
   hass.entities["camera.garage"] = { entity_id: "camera.garage", device_id: "dev_garage", platform: "generic" };
   hass.states["camera.garage"] = { entity_id: "camera.garage", state: "idle", attributes: { friendly_name: "Garage",
     access_token: "g", entity_picture: "/api/camera_proxy/camera.garage?token=g" }, last_changed: started };
+  hass.entities["number.garage_exposure"] = { entity_id: "number.garage_exposure", device_id: "dev_garage", platform: "generic" };
+  hass.states["number.garage_exposure"] = { entity_id: "number.garage_exposure", state: "50",
+    attributes: { friendly_name: "Garage exposure", min: 0, max: 100, step: 1 }, last_changed: started };
   for (const [entityId, change] of Object.entries(changes)) {
     const next = typeof change === "string" ? { state: change } : change;
     hass.states[entityId] = { ...hass.states[entityId], ...next, attributes: { ...hass.states[entityId].attributes, ...(next.attributes ?? {}) } };
