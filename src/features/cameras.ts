@@ -30,24 +30,14 @@ const CROP_WAIT = 30000;
 // lasts in this browser until the page is reloaded, and is learned again
 // from the camera whenever it shows a custom crop
 const CUSTOM_CROPS = new Map<string, Crop>();
-// The shape of each laser's last picture (width / height), by the laser's
-// device: the additional camera's picture takes it. The browser keeps it,
-// so the additional camera has it before the laser's picture is shown again
-const SHAPE_KEY = "xtool-card-picture-shape:";
-function shapeOf(laser: string): number | undefined {
-  try {
-    const shape = Number(window.localStorage.getItem(SHAPE_KEY + laser));
-    return shape > 0 ? shape : undefined;
-  } catch {
-    return undefined;
-  }
-}
-function keepShape(laser: string, shape: number): void {
-  try {
-    if (shapeOf(laser) !== shape) window.localStorage.setItem(SHAPE_KEY + laser, String(shape));
-  } catch {
-    // Storage can be unavailable (private windows); the picture keeps its own shape
-  }
+// A custom crop's picture takes the crop's shape, from square to 21:9 (or
+// the camera's own uncropped shape beyond them), as in the Prusa Connect
+// card; with Keep camera aspect ratio, the camera's own shape
+const SQUARE = 1;
+const WIDEST = 21 / 9;
+/** The shape (width / height) a crop of this shape shows in, on a camera of this uncropped shape. */
+function cropAspect(crop: number, camera: number, keep: boolean): number {
+  return keep ? camera : Math.min(Math.max(WIDEST, camera), Math.max(Math.min(SQUARE, camera), crop));
 }
 // The additional camera's id in the feature's options (camera: additional)
 const ADDITIONAL = "additional";
@@ -79,21 +69,26 @@ type CameraCrop = { select?: string; uncropped?: Crop; zoom?: boolean };
 // picture's box), and the ones with Custom chosen: kept in this browser
 // until the page is reloaded, as the Prusa Connect card keeps its crops
 interface Share { x: number; y: number; w: number; h: number }
-const ZOOMS = new Map<string, Share>();
+// (with the camera's uncropped shape, width / height, when it was marked)
+const ZOOMS = new Map<string, { share: Share; camera: number }>();
 const ZOOMED = new Set<string>();
 // The smallest custom crop, as a share of the picture's box
 const MIN_SHARE = 0.02;
 
 /**
- * The part of the box that shows for a crop: zoomed the same in both
- * directions, so the whole crop shows, widened or heightened to the box's
- * shape and centered on the crop as far as the picture reaches.
+ * The part of an area that shows for a crop in a box of a shape (width
+ * over height, in the area's units): the whole crop, widened or heightened
+ * to the box's shape, centered on the crop as far as the area reaches
+ * (never more than the area: then the crop loses a little at its sides).
  */
-function shownArea(crop: Share): Share {
-  let w = Math.max(crop.w, crop.h), h = w;
-  if (w > 1) [w, h] = [1, 1];
-  const start = (from: number, length: number, size: number) => Math.min(1 - size, Math.max(0, from + length / 2 - size / 2));
-  return { x: start(crop.x, crop.w, w), y: start(crop.y, crop.h, h), w, h };
+function shownArea(crop: Share, shape: number, area: Share = { x: 0, y: 0, w: 1, h: 1 }): Share {
+  let w = crop.w / crop.h > shape ? crop.w : crop.h * shape;
+  let h = w / shape;
+  const over = Math.max(w / area.w, h / area.h);
+  if (over > 1) [w, h] = [w / over, h / over];
+  const start = (from: number, length: number, size: number, low: number, room: number) =>
+    Math.min(low + room - size, Math.max(low, from + length / 2 - size / 2));
+  return { x: start(crop.x, crop.w, w, area.x, area.w), y: start(crop.y, crop.h, h, area.y, area.h), w, h };
 }
 
 /**
@@ -116,7 +111,7 @@ interface View { x: number; y: number; width: number; height: number }
 interface Place { left: number; top: number }
 type Crop = { width: number; height: number; center_x: number; center_y: number };
 type Image = HTMLElement & {
-  hass?: HomeAssistant; entity?: string; cameraImage?: string; cameraView?: string; fitMode?: string; aspectRatio?: string;
+  hass?: HomeAssistant; entity?: string; cameraImage?: string; cameraView?: string; fitMode?: string;
   updateComplete?: Promise<unknown>;
 };
 
@@ -279,7 +274,7 @@ export class XtoolCameras extends XtoolFeature {
           },
           {
             name: "additional_camera", label: "Additional camera",
-            helper: "A camera from another integration, shown with the laser's cameras, in the same space as their picture.",
+            helper: "A camera from another integration, shown with the laser's cameras.",
             selector: { entity: { domain: "camera", exclude_entities: device.cameras.map((camera) => camera.entityId) } },
           },
           ...(c.additional_camera ? [{
@@ -294,6 +289,11 @@ export class XtoolCameras extends XtoolFeature {
           },
           ...controlsFields,
           displayField(),
+          {
+            name: "keep_aspect_ratio", label: "Keep camera aspect ratio",
+            helper: "On: a crop marked with Custom keeps the camera's shape, showing a little more around it. Off: it takes its own shape (from square to 21:9), so the card's height changes with the crop.",
+            selector: { boolean: {} },
+          },
           // Off at minimum, as in xTool lights, while a camera's light has a slider to choose
           ...(offered.some((o) => lightPart(o.value)?.part === "brightness")
             ? (base.schema as Config[]).filter((f) => f.name === OFF_AT_MINIMUM.name) : []),
@@ -322,7 +322,7 @@ export class XtoolCameras extends XtoolFeature {
           ...(c.additional_camera && typeof c.additional_camera_exposure === "string" && c.additional_camera_exposure
             ? { additional_camera_exposure: c.additional_camera_exposure } : {}),
           camera_view: c.camera_view === "live" ? "live" : "auto",
-          ...rest, controls, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
+          ...rest, controls, keep_aspect_ratio: c.keep_aspect_ratio === true, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
         };
         if (!split) return data;
         const { controls: chosen, ...others } = data;
@@ -1295,9 +1295,15 @@ export class XtoolCameras extends XtoolFeature {
     const width = Math.abs(point.x - first.x), height = Math.abs(point.y - first.y);
     if (!width || !height) return;
     const entityId = this._marking!.camera;
+    // The camera crops: the area sent is the one marked, widened or
+    // heightened to the shape its picture may take (see cropAspect), within
+    // the uncropped picture shown while marking
+    const marked = { x: Math.min(point.x, first.x), y: Math.min(point.y, first.y), w: width, h: height };
+    const whole = { x: view!.x, y: view!.y, w: view!.width, h: view!.height };
+    const sent = shownArea(marked, cropAspect(width / height, whole.w / whole.h, this._keepShape), whole);
     const crop = {
-      width: Math.round(width), height: Math.round(height),
-      center_x: Math.round((point.x + first.x) / 2), center_y: Math.round((point.y + first.y) / 2),
+      width: Math.round(sent.w), height: Math.round(sent.h),
+      center_x: Math.round(sent.x + sent.w / 2), center_y: Math.round(sent.y + sent.h / 2),
     };
     CUSTOM_CROPS.set(entityId, crop);
     this._marking = undefined;
@@ -1329,7 +1335,7 @@ export class XtoolCameras extends XtoolFeature {
     const share = { x: Math.min(first.x, point.x), y: Math.min(first.y, point.y), w: Math.abs(point.x - first.x), h: Math.abs(point.y - first.y) };
     if (share.w < MIN_SHARE || share.h < MIN_SHARE) return;
     const entityId = this._marking!.camera;
-    ZOOMS.set(entityId, share);
+    ZOOMS.set(entityId, { share, camera: box.width / box.height });
     this._stopMarking();
     this._zoom(entityId, true);
   }
@@ -1353,10 +1359,21 @@ export class XtoolCameras extends XtoolFeature {
     const image = this._image;
     if (!image) return;
     const camera = this._shownCamera;
-    const share = camera?.additional && ZOOMED.has(camera.entityId) && this._marking?.camera !== camera.entityId ? ZOOMS.get(camera.entityId) : undefined;
-    const shown = share && shownArea(share);
-    const transform = !shown || shown.w >= 1 ? "" : `translate(${(-shown.x / shown.w) * 100}%, ${(-shown.y / shown.w) * 100}%) scale(${1 / shown.w})`;
+    const zoom = camera?.additional && ZOOMED.has(camera.entityId) && this._marking?.camera !== camera.entityId ? ZOOMS.get(camera.entityId) : undefined;
+    // The box takes the crop's shape (see cropAspect); the picture keeps its
+    // own layout, zoomed so the part shown fills the box
+    const aspect = zoom && cropAspect((zoom.share.w / zoom.share.h) * zoom.camera, zoom.camera, this._keepShape);
+    const shown = zoom && shownArea(zoom.share, aspect! / zoom.camera);
+    const cropped = !!shown && (shown.w < 0.999 || shown.h < 0.999);
+    const transform = cropped ? `translate(${(-shown!.x / shown!.w) * 100}%, ${(-shown!.y / shown!.w) * 100}%) scale(${1 / shown!.w})` : "";
     if (image.style.transform !== transform) image.style.transform = transform;
+    const ratio = cropped ? String(aspect) : "";
+    if (this._shot.style.aspectRatio !== ratio) this._shot.style.aspectRatio = ratio;
+  }
+
+  /** Keep camera aspect ratio: a custom crop shows in the camera's own shape. */
+  private get _keepShape(): boolean {
+    return this._config?.keep_aspect_ratio === true;
   }
 
   /** Taps wait, with this hint, until a picture of the crop sent arrives (see _arrived). */
@@ -1422,12 +1439,7 @@ export class XtoolCameras extends XtoolFeature {
     }
     if (this._image.hass !== this._hass) this._image.hass = this._hass;
     if (this._image.cameraView !== this._view) this._image.cameraView = this._view;
-    // The additional camera's picture takes the shape of the laser's last
-    // picture (Home Assistant's aspect ratio, filled as cover), so it fills
-    // the same space; the laser's own pictures keep their own shape
-    const shape = this._shownCamera?.additional ? shapeOf(this._device.id ?? "") : undefined;
-    const ratio = shape ? `${shape.toFixed(4)}:1` : undefined;
-    if (this._image.aspectRatio !== ratio) this._image.aspectRatio = ratio;
+    // Each camera's picture takes its own shape, or its custom crop's
     this._applyZoom();
     this._showHint();
     this._shot.setAttribute("aria-label", `${this._shownCamera?.label ?? ""} camera: ${this._marking ? "crop" : "open"}`);
@@ -1453,12 +1465,6 @@ export class XtoolCameras extends XtoolFeature {
     if (this._waiting?.changed) this._cropDone();
     this._drawTarget();
     const additional = !!this._shownCamera?.additional;
-    // The shape of the laser's picture, for the additional camera's
-    const img = this._image?.shadowRoot?.querySelector("img");
-    if (!additional && img?.naturalWidth && img.naturalHeight) {
-      const shape = img.naturalWidth / img.naturalHeight, laser = this._device.id ?? "";
-      keepShape(laser, shape);
-    }
     // While the laser is off or asleep it takes no photos: a picture that
     // loads then is an old one Home Assistant still serves, so the time
     // stays when the last one arrived while it could take one (the

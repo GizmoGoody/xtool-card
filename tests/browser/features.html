@@ -829,6 +829,26 @@
     await wait(20);
     check("P2 crop", JSON.stringify(lastCall(leaveHass)) === optionCall("select.p2_close_crop", "studio"), "cancelled: its crop preset from before comes back");
 
+    // The shape of a crop the camera makes: from square to 21:9 (the P2's overview is 2:1 uncropped), or its own with Keep camera aspect ratio
+    for (const [keep, corners, expected] of [
+      [false, [[0.4, 0.1], [0.45, 0.9]], [244, 244, 259, 153]],
+      [true, [[0.25, 0.2], [0.75, 0.8]], [366, 183, 305, 153]],
+    ]) {
+      const shapeHass = makeHass({ "select.p2_overview_crop": "custom" });
+      const shaper = addFeature({ type: "custom:xtool-cameras", camera: "overview", ...(keep ? { keep_aspect_ratio: true } : {}) }, { hass: shapeHass, entityId: "sensor.p2_status" });
+      await wait(80);
+      cropMenu(shaper).choose("custom");
+      const shapeUncropped = makeHass();
+      shaper.hass = shapeUncropped;
+      await wait(20);
+      pictureLoads(shaper);
+      for (const [u, v] of corners) tapPicture(shaper, u, v);
+      const [w, h, x, y] = expected;
+      const sent = lastCall(shapeUncropped)?.data ?? {};
+      check("P2 crop, shape", sent.crop_width === w && sent.crop_height === h && Math.abs(sent.crop_center_x - x) <= 1 && Math.abs(sent.crop_center_y - y) <= 1,
+        `${keep ? "Keep camera aspect ratio: the camera's 2:1, widened around the crop" : "a thin, tall crop: widened to square around it"} (${JSON.stringify(lastCall(shapeUncropped)?.data)})`);
+    }
+
     // F2 Ultra UV: Uncropped is the camera's whole area; Custom is marked on it
     const f2CropHass = makeHass();
     const f2Crop = addFeature({ type: "custom:xtool-cameras", show: "names", camera: "main" }, { hass: f2CropHass });
@@ -874,18 +894,21 @@
     keyNamed(extraCams, "camera.garage").click();
     await wait(80);
     const garageImage = extraCams.shadowRoot.querySelector(".shot hui-image");
-    check("additional camera", garageImage.cameraImage === "camera.garage" && garageImage.fitMode === "cover" && garageImage.aspectRatio === "1.3333:1",
-      `its picture in Home Assistant's image, in the shape of the laser's last picture (400 x 300): ${garageImage.aspectRatio}`);
+    const extraShot = extraCams.shadowRoot.querySelector(".shot");
+    check("additional camera", garageImage.cameraImage === "camera.garage" && garageImage.fitMode === "cover" && garageImage.aspectRatio === undefined && extraShot.style.aspectRatio === "",
+      "its picture in Home Assistant's image, in its own shape");
     const garageExposure = [...extraCams.shadowRoot.querySelectorAll(".line > .slide > hui-card-feature")].find((f) => f.feature.type === "numeric-input");
     check("additional camera", !keyNamed(extraCams, "measure_thickness_or_distance") && keysOf(extraCams).length === 3
       && cropMenu(extraCams)?.options.map((o) => o.value).join() === "uncropped,custom" && cropMenu(extraCams).value === "uncropped"
       && garageExposure?.hass.states[garageExposure.context.entity_id].state === "unavailable" && extraPlaces() === overviewExtraPlaces,
       `with it shown: the camera buttons, Crop (Uncropped and Custom) and Exposure, unavailable as it has no exposure entity, in the same places (${inputsOf(extraCams)})`);
-    // Crop on the additional camera: the card zooms its picture (about -25%, -50%, scale 2 for the corners tapped)
-    const zoomedIn = () => {
-      const [x, y, scale] = (garageImage.style.transform.match(/-?[\d.]+/g) ?? []).map(Number);
-      return Math.abs(x + 25) < 1 && Math.abs(y + 50) < 1 && Math.abs(scale - 2) < 0.05;
-    };
+    // Crop on the additional camera: the card zooms its picture. The corners tapped mark a crop taller than
+    // square on a 4:3 picture, so the box is square, widened around the crop: about -50%, -66.7%, scale 2.67
+    const transformOf = (image) => (image.style.transform.match(/-?[\d.]+/g) ?? []).map(Number);
+    const near = (values, expected) => values.length === expected.length && values.every((v, i) => Math.abs(v - expected[i]) < (i === 2 ? 0.05 : 1.5));
+    // A box's aspect ratio as a number (the browser writes 1 as "1 / 1")
+    const ratioOf = (el) => el.style.aspectRatio.split("/").map(Number).reduce((a, b) => a / b);
+    const zoomedIn = (image = garageImage) => near(transformOf(image), [-50, -66.67, 2.67]) && Math.abs(ratioOf(extraShot) - 1) < 0.01;
     cropMenu(extraCams).choose("custom");
     check("additional camera, crop", extraHass.calls.length === 0 && hintOf(extraCams) === "Tap two opposite corners of the crop area" && cropMenu(extraCams).value === "custom",
       "Custom with no custom crop yet: marking at once, nothing sent to the camera");
@@ -908,7 +931,23 @@
     check("additional camera", extraOpened === "camera.garage", "a tap opens it");
     keyNamed(extraCams, "camera.p2_overview").click();
     await wait(80);
-    check("additional camera", extraCams.shadowRoot.querySelector(".shot hui-image").aspectRatio === undefined, "the laser's camera keeps its own shape");
+    check("additional camera", extraShot.style.aspectRatio === "" && extraCams.shadowRoot.querySelector(".shot hui-image").style.transform === "",
+      "the laser's camera shows in its own shape, uncropped by the card");
+    keyNamed(extraCams, "camera.p2_close").click();
+    await wait(40);
+    keyNamed(extraCams, "camera.garage").click();
+    await wait(80);
+    check("additional camera, crop", zoomedIn(extraCams.shadowRoot.querySelector(".shot hui-image")),
+      `back from the close camera: the additional camera's own crop and shape (${extraShot.style.aspectRatio}, ${extraCams.shadowRoot.querySelector(".shot hui-image").style.transform})`);
+    // Keep camera aspect ratio: the crop shows in the camera's own shape (4:3), widened around it
+    const kept = addFeature({ type: "custom:xtool-cameras", camera: "additional", additional_camera: "camera.garage", keep_aspect_ratio: true },
+      { hass: extraHass, entityId: "sensor.p2_status" });
+    await wait(80);
+    cropMenu(kept).choose("uncropped");
+    cropMenu(kept).choose("custom");
+    const keptShot = kept.shadowRoot.querySelector(".shot"), keptImage = keptShot.querySelector("hui-image");
+    check("additional camera, keep shape", near(transformOf(keptImage), [-25, -50, 2]) && Math.abs(ratioOf(keptShot) - 4 / 3) < 0.01,
+      `the custom crop in the camera's 4:3 shape (${keptShot.style.aspectRatio}, ${keptImage.style.transform})`);
     const extraEditor = document.createElement("xtool-feature-editor");
     let extraFired;
     extraEditor.addEventListener("config-changed", (ev) => (extraFired = ev.detail.config));
@@ -1058,13 +1097,13 @@
     const before = cropped.shadowRoot.querySelector(".shot hui-image");
     tapAt(0.25, 0.2);
     check("camera, crop", JSON.stringify(lastCall(hass)) === JSON.stringify({ domain: "xtool", service: "camera", data: {
-      crop_width: 100, crop_height: 120, crop_center_x: 0, crop_center_y: 0, entity_id: "camera.f2_main" } })
+      crop_width: 120, crop_height: 120, crop_center_x: 0, crop_center_y: 0, entity_id: "camera.f2_main" } })
       && !area.hidden && cropped.shadowRoot.querySelector(".hint").textContent === "Cropping",
-      `the opposite corner crops to the rectangle between them, in mm on the work surface, and the hint says Cropping (${JSON.stringify(lastCall(hass).data)})`);
+      `the opposite corner crops to the rectangle between them, in mm on the work surface, widened to square (no taller), and the hint says Cropping (${JSON.stringify(lastCall(hass).data)})`);
     await wait(30);
     check("camera, crop", [...cropped.shadowRoot.querySelectorAll(".shot hui-image")].length === 1 && before.isConnected,
       "the picture stays in the same image, which fetches the new photo on Home Assistant's own schedule");
-    const croppedHass = makeHass({ "number.f2_main_crop_width": "100", "number.f2_main_crop_height": "120" });
+    const croppedHass = makeHass({ "number.f2_main_crop_width": "120", "number.f2_main_crop_height": "120" });
     cropped.hass = croppedHass;
     await wait(20);
     check("camera, crop", cropped.shadowRoot.querySelector(".hint").textContent === "Cropping",
@@ -1137,7 +1176,7 @@
     const cameraNames = cameraOptions.querySelector("ha-form").schema.map((s) => s.name);
     const f2Form = cameraOptions.querySelector("ha-form");
     const f2Lists = ["all_cameras", "per_camera"].map((name) => f2Form.schema.find((f) => f.name === name));
-    check("camera, options", cameraNames.join() === "camera,additional_camera,camera_view,all_cameras,per_camera,show,show_last_updated,full_width" && f2Lists.every((l) => l.selector.select.reorder)
+    check("camera, options", cameraNames.join() === "camera,additional_camera,camera_view,all_cameras,per_camera,show,keep_aspect_ratio,show_last_updated,full_width" && f2Lists.every((l) => l.selector.select.reorder)
       && f2Lists.flatMap((l) => l.selector.select.options.map((o) => o.label)).join() === "Camera buttons,Camera toggle,Perspective,Crop"
       && [...f2Form.data.all_cameras, ...f2Form.data.per_camera].join() === "camera_buttons,perspective,crop",
       `the camera buttons, the camera toggle, Crop and the perspective, chosen and ordered, all but the toggle by default (${cameraNames.join(", ")})`);
