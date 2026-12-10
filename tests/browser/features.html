@@ -947,6 +947,16 @@
     await wait(80);
     check("additional camera", extraShot.style.aspectRatio === "" && zoomOf(extraCams.shadowRoot.querySelector(".shot hui-image")) === "",
       "the laser's camera shows in its own shape, uncropped by the card");
+    // Its own view: Live for the additional camera, Auto for the laser's cameras
+    const liveExtra = addFeature({ type: "custom:xtool-cameras", camera: "additional", additional_camera: "camera.garage", additional_camera_view: "live", camera_view: "auto" },
+      { hass: extraHass, entityId: "sensor.p2_status" });
+    await wait(80);
+    const liveExtraView = () => liveExtra.shadowRoot.querySelector(".shot hui-image").cameraView;
+    const garageView = liveExtraView();
+    keyNamed(liveExtra, "camera.p2_overview").click();
+    await wait(80);
+    check("additional camera, view", garageView === "live" && liveExtraView() === "auto" && garageImage.cameraView === "auto",
+      `Additional camera view for it, Camera view for the laser's cameras, Auto by default (${garageView}, ${liveExtraView()}, ${garageImage.cameraView})`);
     keyNamed(extraCams, "camera.p2_close").click();
     await wait(40);
     keyNamed(extraCams, "camera.garage").click();
@@ -980,12 +990,18 @@
       && extraForm.data.all_cameras.join() === "camera_buttons,crop,exposure"
       && extraSchema.find((f) => f.name === "additional_camera_exposure")?.selector.entity.domain.join() === "number,input_number",
       `All cameras offers what the additional camera has too (${extraLabels("all_cameras")} | ${extraLabels("per_camera")})`);
+    const viewField = extraSchema.find((f) => f.name === "additional_camera_view");
+    check("additional camera, options", viewField?.label === "Additional camera view" && viewField.selector.select.options.map((o) => o.label).join() === "Auto,Live"
+      && extraForm.data.additional_camera_view === "auto" && extraSchema.find((f) => f.name === "camera_view").helper.startsWith("For the laser's cameras"),
+      "Additional camera view: Auto or Live, Auto by default; Camera view is for the laser's cameras");
     extraForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...extraForm.data, additional_camera_exposure: "number.garage_exposure" } } }));
     check("additional camera, options", extraFired?.additional_camera_exposure === "number.garage_exposure", "its exposure entity is saved");
     extraForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...extraForm.data, additional_camera: undefined, additional_camera_exposure: "number.garage_exposure" } } }));
-    check("additional camera, options", !("additional_camera_exposure" in extraFired), "and goes with the additional camera");
+    check("additional camera, options", !("additional_camera_exposure" in extraFired) && !("additional_camera_view" in extraFired), "and they go with the additional camera");
     extraEditor.setConfig({ type: "custom:xtool-cameras" });
-    check("additional camera, options", !extraEditor.querySelector("ha-form").schema.some((f) => f.name === "additional_camera_exposure"), "offered only with an additional camera");
+    const plainSchema = extraEditor.querySelector("ha-form").schema;
+    check("additional camera, options", !plainSchema.some((f) => ["additional_camera_exposure", "additional_camera_view"].includes(f.name)) && !("additional_camera_view" in extraEditor.querySelector("ha-form").data),
+      "offered only with an additional camera");
     // With its exposure entity: Exposure changes it while it is shown
     const exposed = addFeature({ type: "custom:xtool-cameras", camera: "additional", additional_camera: "camera.garage", additional_camera_exposure: "number.garage_exposure" },
       { hass: extraHass, entityId: "sensor.p2_status" });

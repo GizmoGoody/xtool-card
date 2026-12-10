@@ -288,10 +288,16 @@ export class XtoolCameras extends XtoolFeature {
             name: "additional_camera_exposure", label: "Additional camera exposure",
             helper: "The setting that Exposure changes while the additional camera is shown. Without one, Exposure is unavailable for it.",
             selector: { entity: { domain: ["number", "input_number"] } },
+          }, {
+            name: "additional_camera_view", label: "Additional camera view",
+            helper: "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
+            selector: select(CAMERA_VIEWS),
           }] : []),
           {
             name: "camera_view", label: "Camera view",
-            helper: "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
+            helper: c.additional_camera
+              ? "For the laser's cameras. Auto: snapshots that Home Assistant refreshes. Live: the camera's stream."
+              : "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
             selector: select(CAMERA_VIEWS),
           },
           ...controlsFields,
@@ -328,6 +334,7 @@ export class XtoolCameras extends XtoolFeature {
           ...(typeof c.additional_camera === "string" && c.additional_camera ? { additional_camera: c.additional_camera } : {}),
           ...(c.additional_camera && typeof c.additional_camera_exposure === "string" && c.additional_camera_exposure
             ? { additional_camera_exposure: c.additional_camera_exposure } : {}),
+          ...(c.additional_camera ? { additional_camera_view: c.additional_camera_view === "live" ? "live" : "auto" } : {}),
           camera_view: c.camera_view === "live" ? "live" : "auto",
           ...rest, controls, keep_aspect_ratio: c.keep_aspect_ratio === true, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
         };
@@ -337,8 +344,11 @@ export class XtoolCameras extends XtoolFeature {
       },
       save: (data) => {
         const { all_cameras: all, per_camera: per, ...rest } = data;
-        // Its exposure goes with the additional camera
-        if (!rest.additional_camera) delete rest.additional_camera_exposure;
+        // Its exposure and view go with the additional camera
+        if (!rest.additional_camera) {
+          delete rest.additional_camera_exposure;
+          delete rest.additional_camera_view;
+        }
         if (!all && !per) return rest;
         return { ...rest, controls: [...(all ?? []), ...(per ?? [])] };
       },
@@ -954,8 +964,10 @@ export class XtoolCameras extends XtoolFeature {
     this._watchedRoot = undefined;
   }
 
+  /** The shown camera's view: the additional camera has its own. */
   private get _view(): string {
-    return this._config?.camera_view === "live" ? "live" : "auto";
+    const view = this._shownCamera?.additional ? this._config?.additional_camera_view : this._config?.camera_view;
+    return view === "live" ? "live" : "auto";
   }
 
   /** The camera shown, or undefined. */
