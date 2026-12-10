@@ -234,6 +234,10 @@ window.makeHass = (changes = {}) => {
       hass.states[entity_id] = { entity_id, state, attributes: { friendly_name: entity_id, ...attributes }, last_changed: started };
     }
   }
+  // A camera from another integration (the Cameras feature's additional camera)
+  hass.entities["camera.garage"] = { entity_id: "camera.garage", device_id: "dev_garage", platform: "generic" };
+  hass.states["camera.garage"] = { entity_id: "camera.garage", state: "idle", attributes: { friendly_name: "Garage",
+    access_token: "g", entity_picture: "/api/camera_proxy/camera.garage?token=g" }, last_changed: started };
   for (const [entityId, change] of Object.entries(changes)) {
     const next = typeof change === "string" ? { state: change } : change;
     hass.states[entityId] = { ...hass.states[entityId], ...next, attributes: { ...hass.states[entityId].attributes, ...(next.attributes ?? {}) } };
@@ -291,11 +295,48 @@ window.defineHuiImage = () => customElements.define("hui-image", class extends H
 if (!window.noHuiImage) window.defineHuiImage();
 
 // hui-select-options-card-feature: Home Assistant's select options feature
-// (it brings Home Assistant's segmented control, as its module does)
+// (it brings Home Assistant's segmented control and select menu, as its module does)
 customElements.define("hui-select-options-card-feature", class extends HTMLElement {
   connectedCallback() {
     this.style.cssText = "display:block;height:42px";
     if (!customElements.get("ha-control-select")) setTimeout(() => window.defineControlSelect(), 10);
+    if (!customElements.get("ha-control-select-menu")) setTimeout(() => window.defineSelectMenu(), 10);
+  }
+});
+
+// ha-control-select-menu: Home Assistant's select menu, as its select
+// feature shows one: the option in use, and wa-select with the item chosen
+// (choose(value) is a tap on an option in its list, the one in use too)
+window.defineSelectMenu = () => customElements.get("ha-control-select-menu") || customElements.define("ha-control-select-menu", class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.options = [];
+  }
+
+  connectedCallback() {
+    this.style.cssText = "display:block;height:42px";
+    this._render();
+  }
+
+  set value(value) {
+    this._value = value;
+    queueMicrotask(() => this._render());
+  }
+
+  get value() {
+    return this._value;
+  }
+
+  _render() {
+    const option = (this.options ?? []).find((o) => o.value === this._value);
+    this.shadowRoot.innerHTML = `<button ${this.disabled ? "disabled" : ""}><span class="value"></span></button>`;
+    this.shadowRoot.querySelector(".value").textContent = option?.label ?? "";
+  }
+
+  choose(value) {
+    if (this.disabled) return;
+    this.dispatchEvent(new CustomEvent("wa-select", { detail: { item: { value } }, bubbles: true, composed: true }));
   }
 });
 

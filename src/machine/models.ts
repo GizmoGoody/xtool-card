@@ -21,7 +21,7 @@ const ULTRA_LIGHT: LightTable = { idle: [WHITE, "solid"], processing: [WHITE, "s
 
 export interface Crop { width: number; height: number; center_x: number; center_y: number }
 
-// The crop area each camera's Crop key returns to, by camera (mm): the F2
+// Each camera's uncropped crop (Uncropped in its Crop selector), by camera (mm): the F2
 // Ultra's main camera, its calibrated area, centered; the P2's overview
 // camera, its work area, measured from the back left corner; the P2's close
 // camera, its view, centered
@@ -38,8 +38,8 @@ const P2_CROP: Record<string, Crop> = {
  * - galvo: true for a galvo (the F-series: random strokes in the state
  *   picture), false for a machine that moves a gantry (a raster),
  * - light: its status light table (none: no ring),
- * - cropReset: the area each camera's Crop key returns to, by camera key
- *   (a camera without one has no Crop key),
+ * - cropReset: each camera's uncropped crop (Uncropped in its Crop
+ *   selector), by camera key; a camera without one or a crop preset select has no Crop selector,
  * - style: the xTool style a new card gets (see MODEL_STYLES).
  */
 export interface Profile {

@@ -21,6 +21,8 @@ export interface Camera {
   // { role: entity_id }: its "camera" roles, and the laser's roles on its own device
   settings: Record<string, string>;
   overlays: Overlay[];
+  // A camera from another integration, shown with the laser's (the Cameras feature's additional camera)
+  additional?: boolean;
 }
 
 export interface Device {
