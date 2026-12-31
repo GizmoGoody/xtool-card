@@ -5,7 +5,7 @@
 // hiding the features with a tap.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
-import { adopt, boxIn, featurePlaces, featureRadius, findAllDeep, findDeep, InnerTile, sameValues, sheetOf, StatesProvider, statesWith, type Config, type HassEntity, type HomeAssistant, type TileCard } from "@gizmogoody/card-package";
+import { adopt, boxIn, featurePlaces, featureRadius, findAllDeep, findDeep, groupOf, InnerTile, sameValues, sheetOf, showsConnection, StatesProvider, statesWith, type Config, type HassEntity, type HomeAssistant, type TileCard } from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
 import { lightOf, phaseOf, type Profile } from "../machine/models";
@@ -13,10 +13,10 @@ import { colorsChanged } from "../features/base";
 import { TARGETS } from "../features/field";
 import { FEATURE_TAGS } from "../features";
 import { XtoolControls, XtoolJob } from "../features/keyed";
-import { CHANNEL_PAD, DEFAULT_FEATURES_STYLE, DEFAULT_PATTERN, FEATURES_STYLES, FLAT, glassReflections, LOOKS, STYLES, TONE, WINDOW_MARGIN, type Look } from "./looks";
+import { CHANNEL_PAD, FLAT, glassReflections, LOOKS, TONE, WINDOW_MARGIN, type Look } from "./looks";
 import {
-  BADGE_RING, BAR_DIRECTION, DEFAULT_FEATURES_POSITION, defaultStatusBadges, EDGES, innerTileConfig, minimal, PART_ATTRIBUTES, PREVIEW_OPEN,
-  PROGRESS_DEFAULTS, progressOptions, sensorAttributes, styleOf, tileConfig, TRACK, xtoolStatusSensors,
+  BADGE_RING, badgeOptions, BAR_DIRECTION, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal, PART_ATTRIBUTES, PREVIEW_OPEN,
+  PROGRESS_DEFAULTS, progressOptions, sensorAttributes, styleOf, styleOptions, tileConfig, TRACK, xtoolStatusSensors,
 } from "./options";
 import { reducedMotion, statePicture } from "./picture";
 import { cardStyles, HA_CONTROL_SHEET, LIGHT_SHEET } from "./styles";
@@ -31,20 +31,6 @@ interface Job {
 }
 
 interface Badge { icon?: string; stateObj?: HassEntity; color: string; label: string }
-
-/** Check a configuration as the card takes it; throws for one it cannot show. */
-function checkConfig(config: Config): void {
-  if (!config?.entity) throw new Error("Choose an xTool entity, such as the laser's Status sensor");
-  if (config.style !== undefined && !STYLES.some(([id]) => id === config.style)) throw new Error(`Unknown style: ${config.style}`);
-  if (config.features_style !== undefined && !FEATURES_STYLES.some(([id]) => id === config.features_style)) {
-    throw new Error(`Unknown features_style: ${config.features_style}`);
-  }
-  if (config.progress_edge !== undefined && (typeof config.progress_edge !== "object" || Array.isArray(config.progress_edge))) {
-    throw new Error("progress_edge must be a set of options, such as edge: top");
-  }
-  const edge = progressOptions(config).edge;
-  if (!EDGES.some(([id]) => id === edge)) throw new Error(`Unknown progress edge: ${edge}`);
-}
 
 /**
  * Home Assistant's own toggle feature, in Console: a slide with a beveled
@@ -81,9 +67,9 @@ let plainSheet: CSSStyleSheet | undefined;
 export class XtoolCard extends LitElement {
   static override styles = cardStyles;
 
-  // The configuration as given, and as shown (with the style worked out)
-  private _ownConfig?: Config;
   private _config?: Config;
+  // The style shown: the one chosen, or the laser model's once Home Assistant is known
+  private _style = "none";
   private _hass?: HomeAssistant;
   // The tile card inside the card: once it is there, it gets the card's class and hass
   private _innerTile = new InnerTile(() => {
@@ -144,7 +130,7 @@ export class XtoolCard extends LitElement {
     return minimal({ entity, ...(features.length ? { features } : {}) }, hass);
   }
 
-  /** The card's configuration, with its style worked out. */
+  /** The card's configuration, as given. */
   get config(): Config | undefined {
     return this._config;
   }
@@ -152,8 +138,8 @@ export class XtoolCard extends LitElement {
   setConfig(config: Config): void {
     checkConfig(config);
     // Unless one is chosen, the laser model's style, once Home Assistant is known (see set hass)
-    this._config = { ...config, style: styleOf(config, this._hass) };
-    this._ownConfig = config;
+    this._config = config;
+    this._style = styleOf(config, this._hass);
     // The cameras draw the overlays in the card's Overlay styles
     TARGETS.dispatchEvent(new Event("change"));
     this._open = config.collapsible === false ? true
@@ -185,9 +171,9 @@ export class XtoolCard extends LitElement {
     if (!this._config) return;
     if (before?.themes !== hass.themes) colorsChanged();
     // The model's style, when none is chosen, can be known only now
-    const style = styleOf(this._ownConfig, hass);
-    const restyled = style !== this._config.style;
-    if (restyled) this._config = { ...this._config, style };
+    const style = styleOf(this._config, hass);
+    const restyled = style !== this._style;
+    this._style = style;
     // Nothing of this laser changed: the tile and its features have nothing new to show
     if (this._tile && !changedFor(before, hass, this._config.entity)) {
       if (restyled) this._refresh();
@@ -427,11 +413,11 @@ export class XtoolCard extends LitElement {
     const stateObj = entity ? hass.states[entity] : undefined;
     if (!stateObj || !this._job) return hass;
     const { phase, profile, started } = this._job;
-    const pictureKey = `${phase}|${profile.laser}|${profile.galvo}|${started}|${this._config!.style}|${reducedMotion()}`;
+    const pictureKey = `${phase}|${profile.laser}|${profile.galvo}|${started}|${this._style}|${reducedMotion()}`;
     if (pictureKey !== this._pictureKey || !this._picture) {
       this._pictureKey = pictureKey;
       this._picture = statePicture(phase, phaseColor(phase, profile.laser) ?? "", {
-        galvo: profile.galvo, seed: started ?? 1, backing: this._config!.style !== "none", motion: !reducedMotion(),
+        galvo: profile.galvo, seed: started ?? 1, backing: this._style !== "none", motion: !reducedMotion(),
       });
     }
     const extra = this._attributes();
@@ -468,7 +454,7 @@ export class XtoolCard extends LitElement {
    */
   private _statusBadgeNow(): Badge | undefined {
     const hass = this._hass!, id = this._config!.entity;
-    const chosen: string[] = Array.isArray(this._config!.status_badge) ? this._config!.status_badge : defaultStatusBadges(hass, id);
+    const chosen: string[] = badgeOptions(this._config, hass).status;
     const { roles } = deviceOf(hass, id);
     const stateOf = (role?: string) => (role && roles[role] ? hass.states[roles[role]]?.state : undefined);
     const phase = this._job!.phase;
@@ -504,10 +490,12 @@ export class XtoolCard extends LitElement {
    * Connection sensor), in the enabled color.
    */
   private _connectionBadgeNow(): Badge | undefined {
-    if (this._config!.connection_badge === false) return undefined;
+    const option = badgeOptions(this._config).connection;
+    if (option === false) return undefined;
     const hass = this._hass!, id = this._config!.entity;
     const status = statusOf(hass, id);
     if (!status || hass.states[status]?.state === "unavailable") return { icon: "mdi:lan-disconnect", color: "#616161", label: "Unavailable" };
+    if (!showsConnection(option, true)) return undefined;
     // The Connection sensor's own icon (Ethernet, Wi-Fi, USB), as Home Assistant shows it
     const stateObj = hass.states[deviceOf(hass, id).roles.connection];
     if (!stateObj || ["unknown", "unavailable"].includes(stateObj.state)) return undefined;
@@ -662,7 +650,7 @@ export class XtoolCard extends LitElement {
   private _layout(): void {
     const frame = this._frame;
     if (!this._config || !frame) return;
-    const style = this._config.style;
+    const style = this._style;
     const tone = TONE[style];
     const look: Look | undefined = LOOKS[style];
     frame.classList.toggle("styled", !!look);
@@ -675,16 +663,17 @@ export class XtoolCard extends LitElement {
       else frame.style.removeProperty(name);
     }
     // The Enabled color, for every feature inside
-    if (this._config.enabled_color) this.style.setProperty("--xtool-enabled-color", cssColor(this._config.enabled_color));
+    const enabled = groupOf(this._config, "features_options").enabled_color;
+    if (enabled) this.style.setProperty("--xtool-enabled-color", cssColor(enabled));
     else this.style.removeProperty("--xtool-enabled-color");
     if (tone) {
-      const pattern = Number.isFinite(this._config.pattern) ? this._config.pattern : DEFAULT_PATTERN;
-      this._part("#window").style.setProperty("--xtool-gloss", look.glare ? glassReflections(look.glare, pattern) : "none");
+      const { reflections } = styleOptions(this._config);
+      this._part("#window").style.setProperty("--xtool-gloss", look.glare ? glassReflections(look.glare, reflections) : "none");
     }
     if (this._tile) {
       this._tile.classList.toggle("dark", tone === "dark");
       this._tile.classList.toggle("light", tone === "light");
-      this._tile.classList.toggle("solid", !!tone && (this._config.features_style ?? DEFAULT_FEATURES_STYLE) !== "match");
+      this._tile.classList.toggle("solid", !!tone && this._featuresStyle() !== "match");
       // For the space under the title row (see _styleWindowText)
       this._tile.style.setProperty("--xtool-channel-pad", `${CHANNEL_PAD[this._featuresStyle()]}px`);
       this._tile.style.setProperty("--xtool-window-margin", `${tone ? WINDOW_MARGIN : 0}px`);
@@ -714,7 +703,7 @@ export class XtoolCard extends LitElement {
     const group = findAllDeep(this._tile?.shadowRoot, 'hui-card-features[slot="features"]')[0] as HTMLElement | undefined;
     const items = [...(group?.shadowRoot?.querySelectorAll<HTMLElement & { feature?: Config }>("hui-card-feature") ?? [])];
     const inline = (this._config!.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
-    const lastWide = this._config!.last_feature_full_width !== false;
+    const lastWide = featuresOptions(this._config).last_full_width;
     const isCamera = (item: HTMLElement & { feature?: Config }) => item.feature?.type === "custom:xtool-cameras";
     const placed = inline && items.length > 0 && (!lastWide || items.some(isCamera));
     const gap = placed ? parseFloat(getComputedStyle(group!).rowGap) || 0 : 0;
@@ -789,7 +778,7 @@ export class XtoolCard extends LitElement {
    * rendered layout; if it ever changes, the window covers the whole card.
    */
   private _drawWindow(): void {
-    if (!TONE[this._config!.style]) return;
+    if (!TONE[this._style]) return;
     const frame = this._frame!;
     const W = frame.offsetWidth, H = frame.offsetHeight;
     if (!W || !H) return;
@@ -892,7 +881,7 @@ export class XtoolCard extends LitElement {
 
   /** The features style drawn: Match without an xTool style. */
   private _featuresStyle(): string {
-    return TONE[this._config?.style] ? this._config!.features_style ?? DEFAULT_FEATURES_STYLE : "match";
+    return TONE[this._style] ? featuresOptions(this._config).style : "match";
   }
 
   private _drawAreas(): void {
@@ -912,7 +901,7 @@ export class XtoolCard extends LitElement {
     const key = style + JSON.stringify(areas.map((a) => [a.x, a.y, a.w, a.h, a.radius].map(Math.round)));
     if (key === this._areasKey) return;
     this._areasKey = key;
-    box.style.setProperty("--flat", FLAT[this._config!.style] ?? "transparent");
+    box.style.setProperty("--flat", FLAT[this._style] ?? "transparent");
     box.replaceChildren(...areas.map((a) => {
       const el = document.createElement("div");
       el.className = `area ${style}`;

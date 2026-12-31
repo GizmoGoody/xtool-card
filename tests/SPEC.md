@@ -43,7 +43,7 @@ They also find a few parts by their class names:
 | K-5 | A card whose laser has no style option set takes the laser model's style. A new card from the picker has the Job and Controls features, or Controls alone on a laser without a Start key. | card.html "defaults", editor.html "new card" |
 | K-6 | The card counts as the tile card's rows in a sections grid, with auto rows and the tile card's columns. The camera counts as five rows. | card.html "grid" |
 | K-8 | Changing the features draws each one as itself, in its place, without a reload of the page. | card.html "features changed" |
-| K-7 | An unknown style is refused with a message. | editor.html "card" |
+| K-7 | A wrong option or value is refused with a message that names it and what it can be, in every group (`style`, `features_options`, `badges`, `overlay_styles`) and for `status_light`. | editor.html "card" |
 | B-1 | The console badge is the shared package's: 🔦 xTool card, by GizmoGoody, with the Discussions link. | feedback.html B-1 |
 | N-1 | The card is xTool in the card picker. Feature types are one word, as in their names; the camera feature is Cameras (`custom:xtool-cameras`). Features are named "xTool" and their name. | feedback.html N-1, features.html "lights", "position" |
 
@@ -59,8 +59,8 @@ They also find a few parts by their class names:
 ## Badges, status light and progress edge
 | ID | Behavior | Checked in |
 | --- | --- | --- |
-| D-1 | The status badge is at the top right of the picture: the first in the Status badge list that applies (alarm, safety key, lid, safety checks, firmware), with that entity's own icon. A fire warning comes first. Only the badges the laser has are offered. | card.html "no badge", "safety key out", "a safety check off", "badge order", "badge icons", "P2 lid open", "badges turned off", editor.html "badges" |
-| D-2 | The connection badge is at the bottom right: Ethernet, Wi-Fi or USB in the Enabled color, or Unavailable. It is the same size as the status badge, straight below it, tucked in from the picture's edge. It is on by default. | card.html "connection", "unavailable", "badge icons" |
+| D-1 | The status badge is at the top right of the picture: the first in the Status badge list that applies (alarm, safety key, lid, safety checks, firmware), with that entity's own icon. A fire warning comes first. Only the badges the laser has are offered. Saved as `badges.status`. | card.html "no badge", "safety key out", "a safety check off", "badge order", "badge icons", "P2 lid open", "badges turned off", editor.html "badges" |
+| D-2 | The connection badge is at the bottom right: Ethernet, Wi-Fi or USB in the Enabled color, or Unavailable. It is the same size as the status badge, straight below it, tucked in from the picture's edge. `badges.connection`: Show (the default), Show only when not connected (only Unavailable), or Hide (never, also while the laser is unavailable). | card.html "connection", "unavailable", "badge icons" |
 | D-3 | The status light is a 3 px ring on the tile's icon, in the color and pattern of the laser's own light (white, blinking slowly while it works; the P2's ring white while idle). None while the laser is off. It is on by default. | card.html "status light", editor.html "status light" |
 | D-4 | The progress edge fills along the chosen edge (top by default, or bottom, left, right, around) while a job runs. It can start and end along the edge, show the percentage, and use the state's color or thresholds. With no progress sensor it sweeps. | card.html "progress 42 on top", "from 10 to 90", "around", "left", "edge none", "not shown while idle", "thresholds", "no progress sensor: sweep" |
 
@@ -68,7 +68,7 @@ They also find a few parts by their class names:
 | ID | Behavior | Checked in |
 | --- | --- | --- |
 | Y-1 | There is a style for each xTool model and each color it is sold in (COLORWAYS), and None (theme). A style has a body and a window. Every orange plexi uses the F2 Ultra UV's orange. A model with no window shows the theme's card behind the title. | card.html "styles", "f2_ultra_uv, match", editor.html "editor" |
-| Y-2 | The window covers the title row only. It keeps its height when the card expands, and its glass has a sheen and reflections set by the pattern (4242 by default; Randomize reflections in the editor). | card.html "f2_ultra_uv, match", "reflections", editor.html "reflections" |
+| Y-2 | The window covers the title row only. It keeps its height when the card expands, and its glass has a sheen and reflections set by `style.reflections` (4242 by default; Randomize reflections in the editor). A model without a window has none. | card.html "f2_ultra_uv, match", "reflections", editor.html "reflections" |
 | Y-3 | While the laser is off, only the window dims (slightly on the F2 Ultra UV), never the body. | card.html "off, p2", "off, f2_ultra_uv" |
 | Y-4 | Features style is Console by default: each key a key and each toggle a slide, in a channel. Flat puts a patch behind each button, Match none. No line under the title row; the theme's feature divider is off. | card.html "defaults", "p2, console", "f2_ultra_uv, flat", "no style", editor.html "editor" |
 | Y-5 | Text and disabled colors are readable on the style's tone. Number fields take the window's glass on a style, and Home Assistant's number color without one. | card.html "styles", "number fields" |
@@ -138,6 +138,7 @@ They also find a few parts by their class names:
 | E-2 | The editor shows the defaults and saves only what differs. The model's style is shown when none is written; None is written for a model with a style. | editor.html "editor", "new card" |
 | E-3 | Wording: no note names a model or camera, none just says the list is in order, no "(in priority order)". Expand when powered on comes before Collapse when powered off. With the features at the bottom, Last feature full width is not offered. | editor.html "editor", "editor notes", features.html "editor notes", feedback.html E-1 |
 | E-4 | Each feature's editor lists the controls the laser has, to choose and order. | features.html "controls, chosen", "job, options", "focus, options", "overlays, options", "position, options" |
+| E-5 | The card's own options are in one section, xTool, with its brand icon, in sections of their own: Style, Features options, Badges (with the status light), Progress edge and Overlay styles. Each menu's help is what the menu is for, then the chosen option's help alone. | editor.html "editor", "editor, help" |
 
 ## Real Home Assistant
 These cannot be checked with the stand-ins.

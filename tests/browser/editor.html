@@ -45,22 +45,22 @@
     check("editor", fired === undefined, "a configuration with no option at its default is saved as it is");
     const form = editor.shadowRoot.getElementById("form");
     const styleForm = editor.shadowRoot.getElementById("style");
-    const names = [...styleForm.schema, ...form.schema].map((s) => s.name);
-    check("editor", ["style", "features_style", "status_badge", "connection_badge", "status_light", "progress_edge"].every((n) => names.includes(n)), `the xTool options (${names.join(", ")})`);
-    check("editor", [styleForm, form].some((f) => f.data.features_style === "console"), "the features style is Console by default");
+    const names = form.schema.map((s) => s.name);
+    check("editor", ["features_options", "badges", "progress_edge"].every((n) => names.includes(n)) && fieldOf(styleForm, "model"), `the card's options, in sections (${names.join(", ")})`);
+    check("editor", form.data.features_options.style === "console", "the features style is Console by default");
     const cardHelpers = [];
     const collect = (schema) => (schema ?? []).forEach((f) => { if (f.helper) cardHelpers.push(f.helper); collect(f.schema); });
     collect([...styleForm.schema, ...form.schema]);
     check("editor notes", cardHelpers.some((h) => h.includes("report progress")) && !cardHelpers.some((h) => /F2|P2|Ultra|deep camera/.test(h)),
       "no note names a model or its camera");
-    check("status light", form.data.status_light === true, "the status light is on by default");
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "f2_ultra_uv", status_light: false } } }));
-    check("status light", fired.status_light === false, "and can be turned off");
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "f2_ultra_uv", status_light: true } } }));
+    check("status light", form.data.badges.status_light === true, "the status light is on by default");
+    changeForm(form, { badges: { status_light: false } });
+    check("status light", fired.status_light === false && !("badges" in fired), "and can be turned off");
+    changeForm(form, { badges: { status_light: true } });
     check("status light", !("status_light" in fired), "turned on again, the default, it is left out");
 
     // The laser: a device picker, which fills in the laser's Status sensor
-    const laserForm = editor.shadowRoot.getElementById("laser");
+    const laserForm = editor.shadowRoot.querySelector(".device-field");
     const laserField = laserForm.schema[0];
     check("laser", laserField.name === "device" && laserField.selector.device.integration === "xtool" && laserForm.data.device === "dev_f2",
       "a device picker for xTool lasers, showing the card's laser");
@@ -68,24 +68,43 @@
     check("laser", fired.entity === "sensor.p2_status", "choosing a laser sets its Status sensor");
     laserForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { device: "dev_f2" } } }));
     check("laser", fired.entity === "sensor.f2_status", "and back");
-    check("editor", styleForm.data.style === "f2_ultra_uv", "the model's style is shown when none is written");
-    const styleChoices = styleForm.schema.find((f) => f.name === "style").selector.select.options;
+    check("editor", styleForm.data.model === "f2_ultra_uv", "the model's style is shown when none is written");
+    const styleChoices = fieldOf(styleForm, "model").selector.select.options;
     const choiceText = styleChoices.map((o) => `${o.value}=${o.label}`).join();
     check("editor", choiceText.startsWith("none=None (theme),d1=D1,d1_pro_grey=D1 Pro (Grey),d1_pro_red=D1 Pro (Red),")
       && ["f2_ultra_uv=F2 Ultra UV", "p2_grey=P2 (Grey)", "p2_white=P2 (White)", "s1_white=S1 (White)", "apparel_printer=Apparel Printer"]
         .every((choice) => choiceText.includes(choice)) && styleChoices.length === 30,
       `a style for each model, and each color it comes in (${styleChoices.length}: ${styleChoices.map((o) => o.label).join(", ")})`);
 
-    // Randomize reflections: a new pattern for the window's reflections
+    // Each menu's help: what it is for, then the chosen option's alone
+    check("editor, help", fieldOf(styleForm, "model").helper.endsWith("The model's own body and window colors.") && fieldOf(form, "style").helper.includes("Console:")
+      && !fieldOf(form, "style").helper.includes("Flat:") && fieldOf(form, "connection").helper.includes("Show: how Home Assistant reaches the laser") && !fieldOf(form, "connection").helper.includes("Hide:"),
+      "each menu explains only the option chosen");
+    changeForm(form, { features_options: { style: "flat" }, badges: { connection: "disconnected" } });
+    check("editor, help", fieldOf(form, "style").helper.includes("Flat:") && fieldOf(form, "connection").helper.includes("Show only when not connected:")
+      && same(fired.features_options, { style: "flat" }) && same(fired.badges, { connection: "disconnected" }), "and follows a new choice, which is saved");
+    changeForm(form, { features_options: { style: "console" }, badges: { connection: "true" } });
+    check("editor", !("features_options" in fired) && !("badges" in fired), "back at the defaults, the groups are left out");
+    changeForm(form, { features_options: { enabled_color: "purple" } });
+    check("editor", same(fired.features_options, { enabled_color: "purple" }), "the Enabled color is saved");
+    changeForm(form, { features_options: { enabled_color: undefined } });
+    check("editor", !("features_options" in fired), "and cleared, left out");
+
+    // Randomize reflections: a new number for the window's reflections
     const randomize = editor.shadowRoot.getElementById("randomize");
-    check("reflections", !("pattern" in fired), "the default pattern is not written");
+    check("reflections", !("style" in fired), "the default is not written");
     check("reflections", randomize?.textContent === "Randomize reflections" && editor.shadowRoot.getElementById("row").style.display === "",
       "Randomize reflections is offered with a style");
     randomize.click();
-    check("reflections", Number.isInteger(fired.pattern) && fired.pattern >= 1 && !("style" in fired) && !("features_style" in fired),
-      `a click saves a new pattern (${fired.pattern}) and keeps the other options`);
-    check("editor", form.data.status_badge.join() === "alarm,safety_key,safety_checks" && form.data.connection_badge === true, "the default badges are shown: of the defaults, those the F2 Ultra UV has (it has no lid sensor)");
-    const badgeField = form.schema.find((s) => s.name === "status_badge");
+    check("reflections", Number.isInteger(fired.style.reflections) && fired.style.reflections >= 1 && Object.keys(fired.style).join() === "reflections",
+      `a click saves a new number (${JSON.stringify(fired.style)}) and keeps the other options`);
+    changeForm(styleForm, { model: "d1_pro_red" });
+    check("reflections", same(fired.style, { model: "d1_pro_red" }) && editor.shadowRoot.getElementById("row").style.display === "none",
+      "a model without a window has no reflections: none are saved or offered");
+    changeForm(styleForm, { model: "f2_ultra_uv" });
+    check("editor", !("style" in fired), "the laser's own model again: left out");
+    check("editor", form.data.badges.status.join() === "alarm,safety_key,safety_checks" && form.data.badges.connection === "true", "the default badges are shown: of the defaults, those the F2 Ultra UV has (it has no lid sensor)");
+    const badgeField = fieldOf(form, "status");
     check("badges", badgeField.selector.select.options.map((o) => o.value).join() === "alarm,safety_key,safety_checks,firmware",
       `the F2 Ultra UV is offered every badge but Lid (${badgeField.selector.select.options.map((o) => o.value).join(", ")})`);
     check("badges", badgeField.selector.select.options.map((o) => o.label).join() === "Alarm or fire warning,Safety key removed,A safety check is off,Firmware update available",
@@ -95,24 +114,24 @@
     let badgeFired;
     badgeEditor.addEventListener("config-changed", (ev) => (badgeFired = ev.detail.config));
     badgeEditor.hass = makeHass();
-    badgeEditor.setConfig({ type: "custom:xtool-card", entity: "sensor.p2_status", style: "p2_grey" });
+    badgeEditor.setConfig({ type: "custom:xtool-card", entity: "sensor.p2_status" });
     document.getElementById("cards").append(badgeEditor);
     await wait(150);
     const badgeForm = badgeEditor.shadowRoot.getElementById("form");
-    const p2Badges = badgeForm.schema.find((s) => s.name === "status_badge").selector.select.options.map((o) => o.value);
-    check("badges", p2Badges.join() === "alarm,lid,firmware" && badgeForm.data.status_badge.join() === "alarm,lid",
-      `the P2 is offered only the badges it has, and its defaults are those of the defaults it has (${p2Badges.join(", ")}; ${badgeForm.data.status_badge.join(", ")})`);
-    badgeForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "p2_grey", status_badge: ["alarm", "lid"] } } }));
-    check("badges", badgeFired && !("status_badge" in badgeFired) && !("connection_badge" in badgeFired), "the P2's defaults are not written");
-    badgeForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "p2_grey", status_badge: ["alarm", "lid", "firmware"] } } }));
-    check("badges", badgeFired.status_badge.join() === "alarm,lid,firmware", "other choices are written");
-    badgeForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "p2_grey", connection_badge: false } } }));
-    check("badges", badgeFired.connection_badge === false, "the connection badge turned off is written");
+    const p2Badges = fieldOf(badgeForm, "status").selector.select.options.map((o) => o.value);
+    check("badges", p2Badges.join() === "alarm,lid,firmware" && badgeForm.data.badges.status.join() === "alarm,lid",
+      `the P2 is offered only the badges it has, and its defaults are those of the defaults it has (${p2Badges.join(", ")}; ${badgeForm.data.badges.status.join(", ")})`);
+    changeForm(badgeForm, { badges: { status: ["alarm", "lid"] } });
+    check("badges", badgeFired && !("badges" in badgeFired), "the P2's defaults are not written");
+    changeForm(badgeForm, { badges: { status: ["alarm", "lid", "firmware"] } });
+    check("badges", same(badgeFired.badges, { status: ["alarm", "lid", "firmware"] }), "other choices are written");
+    changeForm(badgeForm, { badges: { connection: "false" } });
+    check("badges", badgeFired.badges.connection === false, "the connection badge hidden is written as false");
     badgeEditor.remove();
     check("editor", badgeField.selector.select.reorder === true && badgeField.selector.select.multiple === true, "the badges can be put in order");
-    check("editor", badgeField.label === "Status badge" && badgeField.helper === "Shown at the top right of the picture. When several apply, the first in this list shows.", "and the note says the first that applies shows");
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "f2_ultra_uv", status_badge: ["lid", "alarm", "safety_key"] } } }));
-    check("editor", fired.status_badge.join() === "lid,alarm,safety_key", "the order chosen is the order saved");
+    check("editor", badgeField.label === "Status badge" && badgeField.helper.includes("the first one in this list"), "and the note says the first that applies shows");
+    changeForm(form, { badges: { status: ["lid", "alarm", "safety_key"] } });
+    check("editor", fired.badges.status.join() === "lid,alarm,safety_key", "the order chosen is the order saved");
 
     const tile = editor.shadowRoot.querySelector("xtool-tile-card-editor");
     check("editor", !!tile, "the tile card's own editor is inside");
@@ -133,18 +152,19 @@
     check("editor", calls === 2 && fromContext["sensor.f2_status"].attributes.wifi_signal === "-60 dBm", "and follows new states");
 
     // The xTool options change
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "none", status_badge: ["alarm"], progress_edge: { edge: "bottom" } } } }));
-    check("editor", fired.style === "none" && !("features_style" in fired) && !("pattern" in fired), "None is written (the model has a style), and no features style or pattern without an xTool style");
+    changeForm(styleForm, { model: "none" });
+    changeForm(form, { badges: { status: ["alarm"] }, progress_edge: { edge: "bottom" } });
+    check("editor", same(fired.style, { model: "none" }) && !("features_options" in fired), "None is written (the model has a style), and no features style or reflections without an xTool style");
     check("reflections", editor.shadowRoot.getElementById("row").style.display === "none", "no Randomize reflections without a style");
-    check("editor", fired.status_badge.join() === "alarm" && JSON.stringify(fired.progress_edge) === JSON.stringify({ edge: "bottom" }),
+    check("editor", fired.badges.status.join() === "alarm" && same(fired.progress_edge, { edge: "bottom" }),
       `badges and the progress edge are saved, the edge with only the options that differ from the defaults (${JSON.stringify(fired.progress_edge)})`);
-    check("editor", !editor.shadowRoot.getElementById("form").schema.some((s) => s.name === "features_style"), "the features style is hidden");
+    check("editor", !fieldOf(form, "style"), "the features style is hidden");
 
     // Tap to show or hide the features
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "none", collapsible: true, expanded_at_load: true } } }));
+    changeForm(form, { collapsible: true, expanded_at_load: true });
     check("editor", !("collapsible" in fired) && fired.expanded_at_load === true && !("collapse_when_powered_off" in fired) && !("expand_when_powered_on" in fired),
       "the collapse options are saved; Collapsible, Collapse when powered off and Expand when powered on, on by default, are left out");
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "none", collapsible: true, expanded_at_load: false } } }));
+    changeForm(form, { collapsible: true, expanded_at_load: false });
     check("editor", !("expanded_at_load" in fired), "Expanded at load is off by default: off, it is left out");
     check("editor", editor.shadowRoot.getElementById("form").data.collapsible === true, "Collapsible is on by default");
     const formSchema = editor.shadowRoot.getElementById("form").schema;
@@ -153,18 +173,18 @@
     check("editor", formSchema.find((s) => s.name === "collapse_when_powered_off")?.label === "Collapse when powered off"
       && formSchema.find((s) => s.name === "expand_when_powered_on")?.label === "Expand when powered on" && powerOptions.join() === "expand_when_powered_on,collapse_when_powered_off",
       "Expand when powered on is offered, with Collapse when powered off after it");
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "none", collapsible: false } } }));
+    changeForm(form, { collapsible: false });
     check("editor", fired.collapsible === false && !("expanded_at_load" in fired) && !("collapse_when_powered_off" in fired) && !("expand_when_powered_on" in fired)
       && !editor.shadowRoot.getElementById("form").schema.some((s) => s.name === "expanded_at_load"), "turned off, it is saved, and the options under it are removed");
 
     // Last feature full width: on by default, offered with the features beside the title
-    const lastOption = () => editor.shadowRoot.getElementById("form").schema.find((s) => s.name === "last_feature_full_width");
-    check("editor", lastOption()?.label === "Last feature full width" && editor.shadowRoot.getElementById("form").data.last_feature_full_width === true,
+    const lastOption = () => fieldOf(editor.shadowRoot.getElementById("form"), "last_full_width");
+    check("editor", lastOption()?.label === "Last feature full width" && form.data.features_options.last_full_width === true,
       "Last feature full width is offered, on by default");
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "none", last_feature_full_width: false } } }));
-    check("editor", fired.last_feature_full_width === false, "turned off, it is saved");
-    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { style: "none", last_feature_full_width: true } } }));
-    check("editor", !("last_feature_full_width" in fired), "on, it is left out");
+    changeForm(form, { features_options: { last_full_width: false } });
+    check("editor", same(fired.features_options, { last_full_width: false }), "turned off, it is saved");
+    changeForm(form, { features_options: { last_full_width: true } });
+    check("editor", !("features_options" in fired), "on, it is left out");
     // A camera's Full width: on by default, left out while on
     const cameraEditor = document.createElement("xtool-feature-editor");
     let cameraFired;
@@ -227,7 +247,7 @@
 
     // The tile card's options change
     tile.dispatchEvent(new CustomEvent("config-changed", { detail: { config: { type: "tile", entity: "sensor.f2_status", name: "Laser", show_entity_picture: true } } }));
-    check("editor", fired.type === "custom:xtool-card" && fired.name === "Laser" && fired.style === "none" && !("show_entity_picture" in fired),
+    check("editor", fired.type === "custom:xtool-card" && fired.name === "Laser" && fired.style.model === "none" && !("show_entity_picture" in fired),
       "the tile options are kept with the card's own");
     // The tile card's options the card gives defaults: Features position beside the title, and the laser's own State content
     check("editor", tile.config.features_position === "inline" && tile.config.state_content.join() === "state,engraving_lens,elapsed",
@@ -239,7 +259,7 @@
       `the device's name and Vertical off, the defaults, are left out, and the tile editor shows the device's name (${JSON.stringify(fired)})`);
     tile.dispatchEvent(new CustomEvent("config-changed", { detail: { config: { ...tile.config, features_position: "bottom", state_content: ["state"] } } }));
     check("editor", fired.features_position === "bottom" && fired.state_content.join() === "state", "but saves other choices");
-    check("editor", !editor.shadowRoot.getElementById("form").schema.some((s) => s.name === "last_feature_full_width"),
+    check("editor", !lastOption(),
       "with the features at the bottom (one column), Last feature full width is not offered");
     const p2Editor = document.createElement("xtool-card-editor");
     p2Editor.hass = makeHass();
@@ -251,12 +271,25 @@
 
     // A card refuses options it does not know
     const card = document.createElement("xtool-card");
-    let error = "";
-    try {
-      card.setConfig({ type: "custom:xtool-card", entity: "sensor.f2_status", style: "gold" });
-    } catch (err) {
-      error = err.message;
-    }
-    check("card", error === "Unknown style: gold", "an unknown style is reported");
+    const refused = (options) => {
+      try {
+        card.setConfig({ type: "custom:xtool-card", entity: "sensor.f2_status", ...options });
+        return "";
+      } catch (err) {
+        return err.message;
+      }
+    };
+    for (const [options, message] of [
+      [{ style: { model: "gold" } }, "Unknown style.model: gold. Use none, d1, "],
+      [{ style: { pattern: 1 } }, "Unknown option: style.pattern. Use model or reflections"],
+      [{ style: "p2_grey" }, "style must be a group with model or reflections"],
+      [{ features_options: { style: "round" } }, "Unknown features_options.style: round. Use match, flat or console"],
+      [{ features_options: { last_full_width: "no" } }, "Unknown features_options.last_full_width: no. Use true or false"],
+      [{ badges: { status: ["alarm", "door"] } }, "Unknown badges.status: door. Use a list of alarm, safety_key, lid, safety_checks or firmware"],
+      [{ badges: { connection: "sometimes" } }, "Unknown badges.connection: sometimes. Use true, disconnected or false"],
+      [{ status_light: "blue" }, "Unknown status_light: blue. Use true or false"],
+      [{ overlay_styles: { laser_target: { style: "wavy" } } }, "Unknown overlay_styles.laser_target.style: wavy. Use solid, dashed or dotted"],
+      [{ overlay_styles: { laser_target: { shade: 1 } } }, "Unknown option: overlay_styles.laser_target.shade. Use color, line, style, icon or size"],
+    ]) check("card", refused(options).startsWith(message), `a wrong option is named, with what it can be (${refused(options)})`);
   });
 </script>

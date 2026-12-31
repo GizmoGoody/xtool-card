@@ -41,18 +41,20 @@
     key: addCard("safety key out", {}, { hass: f2("idle", { "binary_sensor.f2_safety_key": "off" }) }),
     safetyOff: addCard("a safety check off", {}, { hass: f2("idle", { "switch.f2_moved": "off" }) }),
     offline: addCard("unavailable", {}, { hass: f2("unavailable") }),
-    chosen: addCard("badges turned off", { status_badge: [] }, { hass: f2("idle", { "binary_sensor.f2_safety_key": "off" }) }),
+    chosen: addCard("badges turned off", { badges: { status: [] } }, { hass: f2("idle", { "binary_sensor.f2_safety_key": "off" }) }),
     lid: addCard("P2 lid open", { entity: "sensor.p2_status" }, { hass: p2("idle", { "binary_sensor.p2_cover": "on" }) }),
-    alarmFirst: addCard("alarm, then safety key", { status_badge: ["alarm", "safety_key"] },
+    alarmFirst: addCard("alarm, then safety key", { badges: { status: ["alarm", "safety_key"] } },
       { hass: f2("idle", { "binary_sensor.f2_alarm": "on", "binary_sensor.f2_safety_key": "off" }) }),
-    keyFirst: addCard("safety key, then alarm", { status_badge: ["safety_key", "alarm"] },
+    keyFirst: addCard("safety key, then alarm", { badges: { status: ["safety_key", "alarm"] } },
       { hass: f2("idle", { "binary_sensor.f2_alarm": "on", "binary_sensor.f2_safety_key": "off" }) }),
-    firstApplies: addCard("lid first, but closed", { status_badge: ["lid", "safety_key"] },
+    firstApplies: addCard("lid first, but closed", { badges: { status: ["lid", "safety_key"] } },
       { hass: f2("idle", { "binary_sensor.f2_safety_key": "off" }) }),
     ethernet: addCard("P2 on Ethernet, lid open", { entity: "sensor.p2_status" }, { hass: p2("idle", { "binary_sensor.p2_cover": "on" }) }),
     wifi: addCard("P2 on Wi-Fi", { entity: "sensor.p2_status" }, { hass: p2("idle", { "sensor.p2_connection": "wifi" }) }),
-    noLink: addCard("connection badge turned off", { entity: "sensor.p2_status", connection_badge: false }, { hass: p2("idle") }),
-    offlineNoLink: addCard("unavailable, connection badge turned off", { connection_badge: false }, { hass: f2("unavailable") }),
+    noLink: addCard("connection badge turned off", { entity: "sensor.p2_status", badges: { connection: false } }, { hass: p2("idle") }),
+    linkOffOnly: addCard("connection badge only when not connected", { entity: "sensor.p2_status", badges: { connection: "disconnected" } }, { hass: p2("idle") }),
+    offlineOffOnly: addCard("unavailable, connection badge only when not connected", { badges: { connection: "disconnected" } }, { hass: f2("unavailable") }),
+    offlineNoLink: addCard("unavailable, connection badge turned off", { badges: { connection: false } }, { hass: f2("unavailable") }),
   };
 
   // The progress edge
@@ -69,20 +71,20 @@
 
   // The xTool styles and features styles
   const styles = {
-    f2UltraUv: addCard("f2_ultra_uv, match", { style: "f2_ultra_uv", features_style: "match", collapsible: false, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
-    timeFormat: addCard("camera time, card's Time format total", { style: "f2_ultra_uv", time_format: "total",
+    f2UltraUv: addCard("f2_ultra_uv, match", { style: { model: "f2_ultra_uv" }, features_options: { style: "match" }, collapsible: false, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
+    timeFormat: addCard("camera time, card's Time format total", { style: { model: "f2_ultra_uv" }, time_format: "total",
       features: [{ type: "custom:xtool-cameras", show_last_updated: true }] }, { hass: f2("idle"), height: 360 }),
-    samePattern: addCard("f2_ultra_uv, pattern 4242", { style: "f2_ultra_uv", features_style: "match", pattern: 4242, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
-    otherPattern: addCard("f2_ultra_uv, pattern 17", { style: "f2_ultra_uv", features_style: "match", pattern: 17, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
-    flat: addCard("f2_ultra_uv, flat", { style: "f2_ultra_uv", features_style: "flat", ...jobFeatures }, { hass: f2("processing"), height: 220 }),
-    console: addCard("p2, console", { style: "p2_grey", features_style: "console", features: [...jobFeatures.features, { type: "toggle" }] }, { hass: f2("processing"), height: 280 }),
+    samePattern: addCard("f2_ultra_uv, reflections 4242", { style: { model: "f2_ultra_uv", reflections: 4242 }, features_options: { style: "match" }, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
+    otherPattern: addCard("f2_ultra_uv, reflections 17", { style: { model: "f2_ultra_uv", reflections: 17 }, features_options: { style: "match" }, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
+    flat: addCard("f2_ultra_uv, flat", { style: { model: "f2_ultra_uv" }, features_options: { style: "flat" }, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
+    console: addCard("p2, console", { style: { model: "p2_grey" }, features_options: { style: "console" }, features: [...jobFeatures.features, { type: "toggle" }] }, { hass: f2("processing"), height: 280 }),
     plain: addCard("no style", { ...jobFeatures }, { hass: f2("processing"), height: 220 }),
-    titleOnly: addCard("f2_ultra_uv, title only", { style: "f2_ultra_uv" }, { hass: f2("processing"), height: 56 }),
-    m2: addCard("m2", { style: "m2" }, { hass: f2("processing"), height: 56 }),
-    s1White: addCard("s1_white", { style: "s1_white" }, { hass: f2("processing"), height: 56 }),
-    f1Ultra: addCard("f1_ultra", { style: "f1_ultra" }, { hass: f2("processing"), height: 56 }),
-    d1ProRed: addCard("d1_pro_red", { style: "d1_pro_red" }, { hass: f2("processing"), height: 56 }),
-    p3: addCard("p3", { style: "p3" }, { hass: f2("processing"), height: 56 }),
+    titleOnly: addCard("f2_ultra_uv, title only", { style: { model: "f2_ultra_uv" } }, { hass: f2("processing"), height: 56 }),
+    m2: addCard("m2", { style: { model: "m2" } }, { hass: f2("processing"), height: 56 }),
+    s1White: addCard("s1_white", { style: { model: "s1_white" } }, { hass: f2("processing"), height: 56 }),
+    f1Ultra: addCard("f1_ultra", { style: { model: "f1_ultra" } }, { hass: f2("processing"), height: 56 }),
+    d1ProRed: addCard("d1_pro_red", { style: { model: "d1_pro_red" } }, { hass: f2("processing"), height: 56 }),
+    p3: addCard("p3", { style: { model: "p3" } }, { hass: f2("processing"), height: 56 }),
   };
 
   // The space under the title, against Home Assistant's tile card fitted to
@@ -99,13 +101,13 @@
     const core = addCoreTile(`core tile, ${position}`, tile, size);
     for (const [style, look] of gapLooks) {
       const card = addCard(`gap: ${style}, ${look}, ${position}`,
-        { style, features_style: look, features_position: position, collapsible: true, features }, size);
+        { style: { model: style }, features_options: { style: look }, features_position: position, collapsible: true, features }, size);
       gapCards.push({ card, core, style, look: style === "none" ? "match" : look, name: `${style}, ${look}, ${position}` });
     }
   }
 
   // The defaults: Console, the first feature beside the title, the laser's own State content
-  const defaultCard = addCard("defaults", { style: "p2_grey", features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] },
+  const defaultCard = addCard("defaults", { style: { model: "p2_grey" }, features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] },
     { hass: f2("idle"), height: rowsHeight(2) });
   // Nothing set: the model's style, the device's name, collapsed at load
   const bareCard = addDefaultCard("defaults, nothing set", { features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] },
@@ -113,7 +115,7 @@
 
   // Collapsing to the title
   try { localStorage.clear(); } catch (err) { /* no storage: the card still works */ }
-  const collapsible = addCard("tap shows or hides the features", { style: "p2_grey", collapsible: true, ...jobFeatures }, { hass: f2("idle"), height: 220 });
+  const collapsible = addCard("tap shows or hides the features", { style: { model: "p2_grey" }, collapsible: true, ...jobFeatures }, { hass: f2("idle"), height: 220 });
   const closedAtLoad = addCard("hidden at load", { entity: "sensor.p2_status", collapsible: true, expanded_at_load: false, ...jobFeatures }, { hass: p2("idle"), height: 220 });
   const closedInline = addCard("hidden at load, inline", { collapsible: true, expanded_at_load: false, features_position: "inline",
     features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }] }, { hass: f2("idle"), height: 160 });
@@ -122,25 +124,25 @@
   const noExpand = addCard("expand when powered on: off", { entity: "sensor.p2_status", collapsible: true, expand_when_powered_on: false, ...jobFeatures }, { hass: p2("idle"), height: 220 });
   const expandOnly = addCard("expand when powered on, collapse off", { entity: "sensor.p2_status", collapsible: true, collapse_when_powered_off: false, ...jobFeatures }, { hass: p2("idle"), height: 220 });
   const offAtLoad = addCard("off at load", { collapsible: true, ...jobFeatures }, { hass: f2("off"), height: 220 });
-  const offStyled = addCard("off, p2", { style: "p2_grey", ...jobFeatures }, { hass: f2("off"), height: 220 });
-  const offOrange = addCard("off, f2_ultra_uv", { style: "f2_ultra_uv", ...jobFeatures }, { hass: f2("off"), height: 220 });
+  const offStyled = addCard("off, p2", { style: { model: "p2_grey" }, ...jobFeatures }, { hass: f2("off"), height: 220 });
+  const offOrange = addCard("off, f2_ultra_uv", { style: { model: "f2_ultra_uv" }, ...jobFeatures }, { hass: f2("off"), height: 220 });
   const noLight = addCard("no status light", { status_light: false }, { hass: f2("idle"), height: 80 });
   // Collapsed, with the P2's controls beside the title
   const collapsedControls = addCard("collapsed, controls inline", { entity: "sensor.p2_status", collapsible: true, expanded_at_load: false, features_position: "inline",
     features: [{ type: "custom:xtool-controls" }, { type: "custom:xtool-job" }] }, { hass: p2("idle"), height: 120 });
 
   // A feature beside the title (features position: inline), and two columns of features
-  const inlineCard = addCard("inline job, f2_ultra_uv", { style: "f2_ultra_uv", features_style: "console", features_position: "inline", collapsible: false,
+  const inlineCard = addCard("inline job, f2_ultra_uv", { style: { model: "f2_ultra_uv" }, features_options: { style: "console" }, features_position: "inline", collapsible: false,
     features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }] }, { hass: f2("idle"), height: 280 });
   const camera = addCard("camera", { features: [{ type: "custom:xtool-cameras" }, { type: "custom:xtool-safetypro-if2-fan" }] }, { hass: f2("idle"), height: 120 });
 
   // The features below the title in Home Assistant's grid: the camera, and a last feature alone in its row
   const auto = (hass) => ({ hass, height: "auto" });
   const f2Max = {
-    style: "f2_ultra_uv", features_style: "console", enabled_color: "purple", pattern: 4242, status_light: true,
-    status_badge: ["alarm", "safety_key", "lid", "safety_checks", "firmware"],
+    style: { model: "f2_ultra_uv", reflections: 4242 }, features_options: { style: "console", enabled_color: "purple", last_full_width: true }, status_light: true,
+    badges: { status: ["alarm", "safety_key", "lid", "safety_checks", "firmware"] },
     progress_edge: { edge: "top", thickness: 4, starts_at: 0, ends_at: 100, direction: "clockwise", color: "state", show_percentage: false, show_while: ["processing", "paused"] },
-    collapsible: true, expanded_at_load: true, collapse_when_powered_off: true, expand_when_powered_on: true, last_feature_full_width: true,
+    collapsible: true, expanded_at_load: true, collapse_when_powered_off: true, expand_when_powered_on: true,
     state_content: ["state", "engraving_lens", "elapsed"], features_position: "inline",
     features: [
       { type: "custom:xtool-job", controls: ["start_pause", "start", "pause", "cancel"], show: "icons", ask_before_cancelling: true },
@@ -154,7 +156,7 @@
     ],
   };
   const p2Max = {
-    ...f2Max, entity: "sensor.p2_status", style: "p2_grey", state_content: ["state", "elapsed"],
+    ...f2Max, entity: "sensor.p2_status", style: { model: "p2_grey" }, state_content: ["state", "elapsed"],
     features: [
       { type: "custom:xtool-controls", controls: ["power", "fill_light_close", "fill_light_left", "fill_light_right", "red_dot_close", "red_dot_quick", "safety_lock", "wake"], show: "icons", animate_fan: true },
       { type: "custom:xtool-configuration", controls: ["exhaust_fan", "buzzer"], show: "icons" },
@@ -170,30 +172,30 @@
   const layouts = {
     f2Max: addCard("F2 Ultra UV, every option", f2Max, auto(f2("idle"))),
     f2Half: addCard("F2 Ultra UV, every option, camera in one column", halfCamera(f2Max), auto(f2("idle"))),
-    f2Plain: addCard("F2 Ultra UV, every option, no style", { ...f2Max, style: "none" }, auto(f2("idle"))),
+    f2Plain: addCard("F2 Ultra UV, every option, no style", { ...f2Max, style: { model: "none" } }, auto(f2("idle"))),
     p2Max: addCard("P2, every option", p2Max, auto(p2("idle"))),
     p2Half: addCard("P2, every option, camera in one column", halfCamera(p2Max), auto(p2("idle"))),
     odd: addCard("three below the title", { features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" },
       { type: "custom:xtool-configuration" }] }, auto(f2("idle"))),
-    oddHalf: addCard("three below the title, last feature in one column", { last_feature_full_width: false, features: [{ type: "custom:xtool-job" },
+    oddHalf: addCard("three below the title, last feature in one column", { features_options: { last_full_width: false }, features: [{ type: "custom:xtool-job" },
       { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }, { type: "custom:xtool-configuration" }] }, auto(f2("idle"))),
-    oneHalf: addCard("one below the title, in one column", { last_feature_full_width: false, features: [{ type: "custom:xtool-job" },
+    oneHalf: addCard("one below the title, in one column", { features_options: { last_full_width: false }, features: [{ type: "custom:xtool-job" },
       { type: "custom:xtool-controls" }] }, auto(f2("idle"))),
-    oddBottom: addCard("bottom: one column", { features_position: "bottom", last_feature_full_width: false, features: [{ type: "custom:xtool-job" },
+    oddBottom: addCard("bottom: one column", { features_position: "bottom", features_options: { last_full_width: false }, features: [{ type: "custom:xtool-job" },
       { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }] }, auto(f2("idle"))),
   };
   // The smallest cards: the F2 Ultra UV's and the P2's, collapsible and not
   const minimum = {
-    f2: addCard("F2 Ultra UV, minimum", { style: "f2_ultra_uv", features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] }, auto(f2("idle"))),
-    f2Fixed: addCard("F2 Ultra UV, minimum, not collapsible", { style: "f2_ultra_uv", collapsible: false,
+    f2: addCard("F2 Ultra UV, minimum", { style: { model: "f2_ultra_uv" }, features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] }, auto(f2("idle"))),
+    f2Fixed: addCard("F2 Ultra UV, minimum, not collapsible", { style: { model: "f2_ultra_uv" }, collapsible: false,
       features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] }, auto(f2("idle"))),
-    p2: addCard("P2, minimum", { entity: "sensor.p2_status", style: "p2_grey", features: [{ type: "custom:xtool-controls" }] }, auto(p2("idle"))),
-    p2Fixed: addCard("P2, minimum, not collapsible", { entity: "sensor.p2_status", style: "p2_grey", collapsible: false,
+    p2: addCard("P2, minimum", { entity: "sensor.p2_status", style: { model: "p2_grey" }, features: [{ type: "custom:xtool-controls" }] }, auto(p2("idle"))),
+    p2Fixed: addCard("P2, minimum, not collapsible", { entity: "sensor.p2_status", style: { model: "p2_grey" }, collapsible: false,
       features: [{ type: "custom:xtool-controls" }] }, auto(p2("idle"))),
   };
 
   // Home Assistant's own features inside the card's, in Console: one channel each, fitted to the control
-  const haInside = addCard("console, Home Assistant features inside", { style: "f2_ultra_uv", features_style: "console", features_position: "bottom",
+  const haInside = addCard("console, Home Assistant features inside", { style: { model: "f2_ultra_uv" }, features_options: { style: "console" }, features_position: "bottom",
     features: [{ type: "custom:xtool-lights", controls: ["fill_light_front", "fill_light_front_brightness"] }, { type: "custom:xtool-safetypro-if2-fan" }] }, { hass: f2("idle"), height: 200 });
 
   // State content attributes
@@ -256,6 +258,8 @@
     check("badge icons", shows(badge(badges.key)).stateObj?.entity_id === "binary_sensor.f2_safety_key", "the safety key: its sensor's own icon");
     check("badge icons", shows(badge(pictures.fire)).icon === "mdi:fire" && !shows(badge(pictures.fire)).stateObj, "a fire warning: Home Assistant's fire icon");
     check("connection", !linkOn(badges.noLink) && !linkOn(badges.offlineNoLink) && !on(badges.offlineNoLink), "turned off: no connection badge, even while unavailable");
+    check("connection", !linkOn(badges.linkOffOnly) && link(badges.offlineOffOnly).title === "Unavailable",
+      "only when not connected: hidden while the laser is reached, and Unavailable while it is not");
     {
       const top = badge(badges.ethernet).getBoundingClientRect(), bottom = link(badges.ethernet).getBoundingClientRect();
       check("connection", Math.abs(top.left - bottom.left) < 0.5 && Math.abs(top.width - bottom.width) < 0.5 && bottom.top > top.bottom,
@@ -372,8 +376,8 @@
     check("camera time", timedCamera?.shadowRoot.querySelector(".time hui-timestamp-display")?.format === "total", "the camera's time follows the card's Time format");
     const gloss = (card) => windowBox(card).style.getPropertyValue("--xtool-gloss");
     check("reflections", (gloss(styles.f2UltraUv).match(/linear-gradient/g) ?? []).length >= 3, "the window has a sheen and reflections");
-    check("reflections", gloss(styles.f2UltraUv) === gloss(styles.samePattern), "the default pattern is 4242: the same reflections");
-    check("reflections", gloss(styles.otherPattern) !== gloss(styles.f2UltraUv), "another pattern gives other reflections");
+    check("reflections", gloss(styles.f2UltraUv) === gloss(styles.samePattern), "the default is 4242: the same reflections");
+    check("reflections", gloss(styles.otherPattern) !== gloss(styles.f2UltraUv), "another number gives other reflections");
     const keys = deep(styles.flat, ".key").filter((key) => key.offsetWidth).length;
     check("f2_ultra_uv, flat", keys > 0 && styles.flat.shadowRoot.querySelectorAll(".area.flat").length === keys,
       `a flat patch behind each button shown (${keys})`);
@@ -445,12 +449,12 @@
     check("features changed", drawn === "xtool-safety,xtool-job", `other features in the same places are drawn as themselves (${drawn})`);
     inner(preview).shadowRoot.querySelector("ha-card").dispatchEvent(new CustomEvent("ll-custom", { bubbles: true, composed: true, detail: inner(preview).config.tap_action }));
     await wait(50);
-    preview.setConfig({ ...previewConfig, style: "p2_grey" });
+    preview.setConfig({ ...previewConfig, style: { model: "p2_grey" } });
     await wait(50);
     check("editor preview", inner(preview).config.features.length === 0 && localStorage.getItem("xtool-card:sensor.f2_status") === "0",
       "a tap collapses it, and another change keeps it collapsed; the dashboard's remembered state is not touched");
     const rebuilt = document.createElement("xtool-card");
-    rebuilt.setConfig({ ...previewConfig, style: "p2_grey" });
+    rebuilt.setConfig({ ...previewConfig, style: { model: "p2_grey" } });
     rebuilt.hass = f2("idle");
     rebuilt.preview = true;
     document.getElementById("cards").append(rebuilt);

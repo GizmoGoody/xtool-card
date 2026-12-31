@@ -1,12 +1,15 @@
 // The card's options: their defaults, the tile card's configuration made
 // from them, and the configuration as the editor saves it.
-import { DOMAIN } from "../const";
-import { domainOf, same, type Config, type HomeAssistant } from "@gizmogoody/card-package";
+import { DOMAIN, ENABLED_COLOR } from "../const";
+import {
+  checkGroup, checkOptions, connectionBadgeOption, domainOf, featuresStyleOption, groupOf, isGroup, minimalOptions, minimalTile, optionsOf, same,
+  type Config, type HomeAssistant, type OptionGroups,
+} from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { deviceOf } from "../machine/device";
-import { ownStyles } from "../machine/overlays";
+import { checkOverlayStyles, ownStyles } from "../machine/overlays";
 import { ROLES } from "../machine/roles";
-import { DEFAULT_FEATURES_STYLE, DEFAULT_PATTERN, FEATURES_STYLES, STYLES } from "./looks";
+import { DEFAULT_REFLECTIONS, LOOKS, STYLES } from "./looks";
 
 // The parts the card reports as attributes for the tile card's State
 // content: [attribute, role, text when on, text when off, the role read
@@ -107,13 +110,60 @@ export const BADGE_RING = 16.7 / 20;
 
 export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAULTS, ...(config?.progress_edge ?? {}) });
 
-/** The card's style: the one chosen, else its laser model's (none until Home Assistant is known). */
+/** The card's style: the model chosen, else the laser's own (none until Home Assistant is known). */
 export const styleOf = (config: Config | undefined, hass?: HomeAssistant): string =>
-  config?.style ?? (hass ? deviceOf(hass, config?.entity).profile.style : "none");
+  groupOf(config, "style").model ?? (hass ? deviceOf(hass, config?.entity).profile.style : "none");
 
 // Options this card adds to the tile card's
-export const OWN_KEYS = ["style", "features_style", "enabled_color", "pattern", "status_badge", "connection_badge", "status_light", "progress_edge",
-  "collapsible", "expanded_at_load", "collapse_when_powered_off", "expand_when_powered_on", "last_feature_full_width", "overlay_styles"];
+export const OWN_KEYS = ["style", "features_options", "badges", "status_light", "progress_edge", "collapsible", "expanded_at_load",
+  "collapse_when_powered_off", "expand_when_powered_on", "overlay_styles"];
+
+/**
+ * The card's own groups of options: the values each takes, its default, and
+ * when it does anything. hass gives the laser, for the defaults that depend
+ * on it; without it, every option does something.
+ */
+export function cardGroups(hass?: HomeAssistant): OptionGroups {
+  const look = (c: Config) => LOOKS[styleOf(c, hass)];
+  const styled = (c: Config) => !hass || !!look(c);
+  const inline = (c: Config) => (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
+  return {
+    style: {
+      model: { choices: STYLES, ...(hass ? { default: (c: Config) => styleOf({ entity: c.entity }, hass) } : {}) },
+      // A model without a window has no reflections
+      reflections: { type: "number", default: DEFAULT_REFLECTIONS, needs: (c) => !hass || !!look(c)?.glare },
+    },
+    features_options: {
+      last_full_width: { type: "boolean", default: true, needs: inline },
+      style: { ...featuresStyleOption, needs: styled },
+      enabled_color: { type: "text", default: ENABLED_COLOR },
+    },
+    badges: {
+      status: {
+        choices: STATUS_BADGES.map(([id, label]) => [id, label] as const), list: true,
+        default: hass ? (c: Config) => defaultStatusBadges(hass, c.entity) : DEFAULT_STATUS_BADGES,
+      },
+      connection: connectionBadgeOption,
+    },
+  };
+}
+
+export const styleOptions = (config?: Config, hass?: HomeAssistant): Config => optionsOf(config, "style", cardGroups(hass));
+export const featuresOptions = (config?: Config): Config => optionsOf(config, "features_options", cardGroups());
+export const badgeOptions = (config?: Config, hass?: HomeAssistant): Config => optionsOf(config, "badges", cardGroups(hass));
+
+/** Check the card's own options; a wrong one throws, naming what it can be. */
+export function checkConfig(config: Config): void {
+  if (!config?.entity) throw new Error("Choose an xTool entity, such as the laser's Status sensor");
+  checkOptions(config, cardGroups());
+  checkGroup({ status_light: config.status_light }, { status_light: { type: "boolean" } });
+  checkOverlayStyles(config.overlay_styles);
+  if (config.progress_edge !== undefined && !isGroup(config.progress_edge)) {
+    throw new Error("progress_edge must be a set of options, such as edge: top");
+  }
+  const edge = progressOptions(config).edge;
+  if (!EDGES.some(([id]) => id === edge)) throw new Error(`Unknown progress edge: ${edge}`);
+}
 
 // The card's defaults for the tile card's options it sets otherwise
 export const DEFAULT_FEATURES_POSITION = "inline";
@@ -179,17 +229,10 @@ export function xtoolStatusSensors(hass: HomeAssistant | undefined): string[] {
  * a style or for a collapsible card left out without one.
  */
 export function minimal(config: Config, hass?: HomeAssistant): Config {
-  const c: Config = { ...config };
-  if (!STYLES.some(([id]) => id === c.style)) delete c.style;
-  // Without Home Assistant, the model's style is not known: its options are kept
-  const styled = c.style || hass ? styleOf(c, hass) !== "none" : true;
-  // The style is left out when it is the laser model's (the card's default);
-  // None is kept for a model that has a style
-  if (hass && c.style === styleOf({ entity: c.entity }, hass)) delete c.style;
-  if (!styled || c.features_style === DEFAULT_FEATURES_STYLE || !FEATURES_STYLES.some(([id]) => id === c.features_style)) delete c.features_style;
-  if (!styled || !Number.isFinite(c.pattern) || c.pattern === DEFAULT_PATTERN) delete c.pattern;
-  if (!Array.isArray(c.status_badge) || (hass && same(c.status_badge, defaultStatusBadges(hass, c.entity)))) delete c.status_badge;
-  if (c.connection_badge !== false) delete c.connection_badge;
+  // A color left empty is no color: the default applies
+  const given = groupOf(config, "features_options").enabled_color === ""
+    ? { ...config, features_options: { ...config.features_options, enabled_color: undefined } } : config;
+  const c = minimalOptions(given, cardGroups(hass));
   if (c.status_light !== false) delete c.status_light;
   if (c.progress_edge && typeof c.progress_edge === "object") {
     const edge = Object.fromEntries(Object.entries(c.progress_edge).filter(([key, value]) => !same(value, PROGRESS_DEFAULTS[key])));
@@ -201,18 +244,13 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
   if (c.collapsible !== false) delete c.collapsible;
   if (c.collapsible === false || c.expanded_at_load !== true) delete c.expanded_at_load;
   for (const key of ["collapse_when_powered_off", "expand_when_powered_on"]) if (c.collapsible === false || c[key] !== false) delete c[key];
-  // Last feature full width matters only with the features beside the title
-  if (c.last_feature_full_width !== false || (c.features_position ?? DEFAULT_FEATURES_POSITION) !== "inline") delete c.last_feature_full_width;
-  if (c.features_position === DEFAULT_FEATURES_POSITION) delete c.features_position;
-  if (same(c.name, DEFAULT_NAME)) delete c.name;
-  // The tile card's own default, which its editor writes out
-  if (c.vertical === false) delete c.vertical;
-  if (hass && same(c.state_content, defaultStateContent(hass, c.entity))) delete c.state_content;
-  if (Array.isArray(c.features) && !c.features.length) delete c.features;
   const styles = ownStyles(c.overlay_styles);
   if (styles) c.overlay_styles = styles;
   else delete c.overlay_styles;
-  return c;
+  return minimalTile(c, {
+    features_position: DEFAULT_FEATURES_POSITION, name: DEFAULT_NAME,
+    ...(hass ? { state_content: defaultStateContent(hass, c.entity) } : {}),
+  });
 }
 
 /** hass with the card's entity carrying example job attributes and its sensors, so State content can offer them. */
