@@ -193,7 +193,7 @@
   };
   // The default: nothing beside the title, every feature below it in two columns
   const four = ["job", "controls", "safety", "configuration"].map((name) => ({ type: `custom:xtool-${name}` }));
-  const below = {
+  const underTitle = {
     even: addCard("title row off", { features: four }, auto(f2("idle"))),
     odd: addCard("title row off, three", { features: four.slice(0, 3) }, auto(f2("idle"))),
     camera: addCard("title row on, the camera first", { features_options: { title_row: true }, features: [{ type: "custom:xtool-cameras" }, ...four.slice(0, 2)] }, auto(f2("idle"))),
@@ -690,13 +690,13 @@
     const columnsOf = (card) => itemsOf(card).map((item) => getComputedStyle(item).getPropertyValue("--feature-columns").trim());
     check("layout, last feature", columnsOf(layouts.odd).join() === "2,2,1" && columnsOf(layouts.oddHalf).join() === "2,2,2",
       `each feature told how many columns share the row, as Home Assistant tells it (${columnsOf(layouts.odd).join()}; ${columnsOf(layouts.oddHalf).join()})`);
-    check("layout, title row", describe(placesOf(below.even)) === "job:left controls:right safety:left configuration:right"
-      && describe(placesOf(below.odd)) === "job:left controls:right safety:full" && !deep(below.even, 'hui-card-features[slot="features-inline"]').length,
-      `off, the default: every feature below the title, in two columns (${describe(placesOf(below.even))}; ${describe(placesOf(below.odd))})`);
-    check("layout, title row", describe(placesOf(below.camera)) === "cameras:full job:left controls:right" && !deep(below.camera, 'hui-card-features[slot="features-inline"]').length,
-      `on, a camera does not fit beside the title: below it too (${describe(placesOf(below.camera))})`);
+    check("layout, title row", describe(placesOf(underTitle.even)) === "job:left controls:right safety:left configuration:right"
+      && describe(placesOf(underTitle.odd)) === "job:left controls:right safety:full" && !deep(underTitle.even, 'hui-card-features[slot="features-inline"]').length,
+      `off, the default: every feature below the title, in two columns (${describe(placesOf(underTitle.even))}; ${describe(placesOf(underTitle.odd))})`);
+    check("layout, title row", describe(placesOf(underTitle.camera)) === "cameras:full job:left controls:right" && !deep(underTitle.camera, 'hui-card-features[slot="features-inline"]').length,
+      `on, a camera does not fit beside the title: below it too (${describe(placesOf(underTitle.camera))})`);
     const spaceUnder = (card) => deep(card, 'hui-card-features[slot="features"]')[0].getBoundingClientRect().top - inner(card).getBoundingClientRect().top;
-    check("layout, title row", Math.abs(spaceUnder(below.even) - spaceUnder(layouts.oddBottom)) < 0.5, "the features start where they do at the bottom");
+    check("layout, title row", Math.abs(spaceUnder(underTitle.even) - spaceUnder(layouts.oddBottom)) < 0.5, "the features start where they do at the bottom");
     check("layout, bottom", placesOf(layouts.oddBottom).every((p) => p.full) && !itemsOf(layouts.oddBottom).some((item) => item.style.gridRow),
       "features at the bottom: Home Assistant's one column, as it is");
     check("layout, core", !itemsOf(layouts.odd).some((item) => item.style.gridRow || item.style.gridColumn),
