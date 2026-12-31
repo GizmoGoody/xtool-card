@@ -313,7 +313,9 @@
     check("progress 42 on top", fill(edges.top).getAttribute("d").startsWith("M0 ") && !deep(edges.top, ".pb-unknown")[0], "along the top while the laser processes");
     check("progress 42 on top", edgeText(edges.top)?.textContent.trim() === "42%", `the text shows the progress (${edgeText(edges.top)?.textContent})`);
     check("progress text", !edgeText(edges.partial), "no text by default");
-    check("from 10 to 90", fill(edges.partial).getAttribute("d") !== fill(edges.top).getAttribute("d"), `the bar runs along a part of the edge (${fill(edges.partial).getAttribute("d")})`);
+    // How much of the edge is filled, as the drawing's first dash
+    const filled = (card) => parseFloat(getComputedStyle(fill(card)).strokeDasharray);
+    check("from 10 to 90", Math.abs(filled(edges.partial) / filled(edges.top) - .8) < .01, `the fill runs along 80% of the edge (${filled(edges.partial)} of ${filled(edges.top)})`);
     check("around", (fill(edges.around).getAttribute("d").match(/[AQC]/g) ?? []).length > 1, "the bar runs around the card's corners");
     check("left", getComputedStyle(fill(edges.left)).strokeWidth === "6px", `the left edge, 6 px thick (${getComputedStyle(fill(edges.left)).strokeWidth})`);
     check("edge turned off", !bar(edges.none), "no edge");
