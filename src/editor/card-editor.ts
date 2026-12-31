@@ -150,8 +150,12 @@ export class XtoolCardEditor extends LitElement {
         type: "expandable", name: "features_options", title: "Features options",
         schema: [
           ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
+            name: "title_row", label: "Features in title row",
+            helper: "On: the first feature sits beside the title when it fits there, also in the collapsed view. Off: the title row shows only the title, and every feature sits below it in two columns.",
+            selector: { boolean: {} },
+          }, {
             name: "last_full_width", label: "Last feature full width",
-            helper: "The features sit beside the title in two columns. When the last one ends up alone in its row, it stretches across both columns instead of leaving the other empty.",
+            helper: "The features sit below the title in two columns. When the last one ends up alone in its row, it stretches across both columns instead of leaving the other empty.",
             selector: { boolean: {} },
           }] : []),
           ...(styled ? [featuresStyleField(featuresOptions(c).style, "body")] : []),

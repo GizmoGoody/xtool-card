@@ -6,7 +6,7 @@ import {
   inCompact, isGroup, minimalInteractions, minimalOptions, minimalTile, optionsOf, same, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
   type Config, type HomeAssistant, type Interactions, type OptionGroups, type View,
 } from "@gizmogoody/card-package";
-import { minimalFeatures } from "../features";
+import { fitsBesideTitle, minimalFeatures } from "../features";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { deviceOf } from "../machine/device";
 import { checkOverlayStyles, ownStyles } from "../machine/overlays";
@@ -142,6 +142,7 @@ export function cardGroups(hass?: HomeAssistant): OptionGroups {
       reflections: { type: "number", default: DEFAULT_REFLECTIONS, needs: (c) => !hass || !!look(c)?.glare },
     },
     features_options: {
+      title_row: { type: "boolean", default: false, needs: inline },
       last_full_width: { type: "boolean", default: true, needs: inline },
       style: { ...featuresStyleOption, needs: styled },
       enabled_color: { type: "text", default: ENABLED_COLOR },
@@ -216,13 +217,19 @@ export function tileConfig(config: Config, hass?: HomeAssistant): Config {
 /**
  * The tile card inside the card: the card's own actions are passed on as
  * actions the card handles, and only the features of the view are passed on.
+ * With the features inline and features_options.title_row on, the first of
+ * them sits beside the title, also in Collapsed. Otherwise, and for a
+ * feature that does not fit there, every feature goes below the title (the
+ * card arranges them there in two columns, see its _placeFeatures).
  */
 export function innerTileConfig(config: Config, view: View, hass?: HomeAssistant): Config {
   const tile = withCardActions(tileConfig(config, hass), config, INTERACTIONS);
   const features: Config[] = Array.isArray(config.features) ? config.features : [];
-  // Collapsed, the card keeps what a tile card shows in its title row: with
-  // features position "inline", the first feature, beside the title
-  tile.features = view === "collapsed" && tile.features_position === "inline" ? features.slice(0, 1) : featuresIn(view, features);
+  const shown = view === "collapsed" ? features.slice(0, 1) : featuresIn(view, features);
+  const inline = tile.features_position === "inline";
+  const beside = inline && featuresOptions(config).title_row && shown.length > 0 && fitsBesideTitle(shown[0]);
+  if (inline && !beside) tile.features_position = "bottom";
+  tile.features = view === "collapsed" && !beside ? [] : shown;
   return tile;
 }
 

@@ -711,7 +711,9 @@ export class XtoolCard extends LitElement {
     const inline = (this._config!.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
     const lastWide = featuresOptions(this._config).last_full_width;
     const isCamera = (item: HTMLElement & { feature?: Config }) => item.feature?.type === "custom:xtool-cameras";
-    const placed = inline && items.length > 0 && (!lastWide || items.some(isCamera));
+    // With nothing beside the title, Home Assistant lays the features below it in one column: the card places them in two
+    const below = inline && innerTileConfig(this._config!, this._view, this._hass).features_position === "bottom";
+    const placed = inline && items.length > 0 && (below || !lastWide || items.some(isCamera));
     const gap = placed ? parseFloat(getComputedStyle(group!).rowGap) || 0 : 0;
     // A feature that shows nothing (Focus with the inner lens) takes no place
     const shown = items.filter((item) => item.style.display !== "none");
