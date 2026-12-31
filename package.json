@@ -1,6 +1,6 @@
 {
   "name": "xtool-card",
-  "version": "0.1.0-alpha.12",
+  "version": "0.1.0-alpha.13",
   "description": "Status and controls for an xTool laser.",
   "private": true,
   "type": "module",
