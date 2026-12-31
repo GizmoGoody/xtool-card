@@ -1,18 +1,17 @@
 # xTool card: behavior spec
 
 The tests check the card against this list. It comes from:
-- what the card does today (`reference/prototype.js`, the last single-file card),
 - the decisions recorded while it was built,
 - the README and COLORWAYS,
-- your feedback from testing on the F2 Ultra UV and the P2.
+- the owner's feedback from testing on the F2 Ultra UV and the P2,
+- the standard for all of the owner's cards.
 
 Every behavior has an ID. Each check is named by its subject (for example "camera, crop"), and the table says which subjects cover each behavior. The checks in `feedback.html` are named by their ID.
 
 The tests are in two places:
 - **Browser pages, `tests/browser/*.html`:**
-  - They load a card bundle, with stand-ins for the parts of the Home Assistant frontend that the card uses. The bundle is the page's `?bundle=`, or the built card.
-  - To run them on the built card: `python tests/browser/run.py`.
-  - To run them on the prototype: `python tests/browser/run.py reference/prototype.js`.
+  - They load the built card, with stand-ins for the parts of the Home Assistant frontend that the card uses. The stand-ins, the check tools and the runner are the shared package's (`@gizmogoody/card-package`, `testing/browser`); the lasers are in `devices.js`, and the card's own helpers in `helpers.js`.
+  - To run them: `npm run test:browser`.
 - **Unit tests, `tests/unit/*.test.ts`:**
   - They check the parts of the card that need no page.
   - To run them: `npm test`.
@@ -26,7 +25,7 @@ The tests are in two places:
 - computed styles,
 - the service calls it makes.
 
-They also find a few parts by their class names. The rewrite keeps these names so the checks keep working:
+They also find a few parts by their class names:
 - `row` (a feature's row) and `sections` / `line` (the camera's two lines)
 - `key`, `field` and `slide` (the items in a row), and `group` (a field with its key)
 - `shot` (the camera picture), `hint`, `time`, `marks` / `looks` (the overlays drawn by the card) and `reticle`

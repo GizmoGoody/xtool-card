@@ -5,9 +5,11 @@
   body { margin: 0; padding: 16px; background: #111; color: #ddd; font: 13px Roboto, "Segoe UI", sans-serif; }
   pre { white-space: pre-wrap; }
 </style>
-<script src="stand-ins.js"></script>
-<script src="load.js"></script>
-<script src="checks.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/stand-ins.js"></script>
+<script src="devices.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/load.js" data-card="xtool-card"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/checks.js"></script>
+<script src="helpers.js"></script>
 <div id="cards"></div>
 <pre id="report" data-result="running">running</pre>
 <script>
@@ -114,8 +116,8 @@
 
     const tile = editor.shadowRoot.querySelector("xtool-tile-card-editor");
     check("editor", !!tile, "the tile card's own editor is inside");
-    check("editor", tile && !/"name":"icon"|"name":"show_entity_picture"/.test(tile.schemaNames), "without the icon options (the card draws the picture)");
-    check("editor", tile && !/"name":"entity"/.test(tile.schemaNames), "without the tile card's entity picker (the laser is chosen above)");
+    check("editor", tile && !/"name":"icon"|"name":"show_entity_picture"/.test(JSON.stringify(tile._schema())), "without the icon options (the card draws the picture)");
+    check("editor", tile && !/"name":"entity"/.test(JSON.stringify(tile._schema())), "without the tile card's entity picker (the laser is chosen above)");
     check("editor", tile?.config && !("style" in tile.config) && tile.config.show_entity_picture === true, "the tile editor gets only tile card options");
     // The tile editor gets Home Assistant's own hass (its action editors need all of it, such as a service's target);
     // the card's attributes reach the State content picker through the states context below
