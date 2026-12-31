@@ -624,7 +624,11 @@
     const sized = [inlineCard, camera, viewed, defaultCard, ...Object.values(layouts), ...Object.values(minimum)];
     check("grid", sized.every((card) => card.getGridOptions().rows === "auto" && !("min_rows" in card.getGridOptions())),
       `rows: auto for every card, with no fixed minimum (${sized.map((card) => card.getGridOptions().rows).join(", ")})`);
-    check("grid", inlineCard.getGridOptions().columns === inner(inlineCard).getGridOptions().columns, "the tile card's columns");
+    const widthOf = (card) => { const { columns, min_columns } = card.getGridOptions(); return `${columns}, at least ${min_columns}`; };
+    const wide = [inlineCard, underTitle.even, underTitle.camera, collapsedControls];
+    check("grid", wide.every((card) => widthOf(card) === "12, at least 12"),
+      `features in two columns: the section's full width, with or without a feature beside the title, in every view (${wide.map(widthOf).join("; ")})`);
+    check("grid", widthOf(layouts.oddBottom) === widthOf(inner(layouts.oddBottom)), `features at the bottom: the tile card's columns (${widthOf(layouts.oddBottom)})`);
 
     // The title row is as tall on every card: no spare height above the title
     const titleRow = (card) => inner(card).shadowRoot.querySelector("ha-tile-container").shadowRoot.querySelector(".content").getBoundingClientRect().height;

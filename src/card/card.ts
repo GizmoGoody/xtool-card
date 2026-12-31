@@ -278,10 +278,15 @@ export class XtoolCard extends LitElement {
    * come and go with the view, and the features take the rows their layout
    * needs. A fixed row count would leave a taller cell than the content,
    * and the tile card would share the spare height out above the title.
+   * With features in two columns, the card takes the section's full width,
+   * as a tile card with inline features does: the tile card inside has them
+   * at the bottom unless one sits beside the title, and would ask for half.
    */
   getGridOptions(): Config {
     const options: Config = { ...(this._tile?.getGridOptions?.() ?? { columns: 6 }), rows: "auto" };
     delete options.min_rows;
+    const { features, features_position = DEFAULT_FEATURES_POSITION, vertical } = this._config ?? {};
+    if (features_position === "inline" && !vertical && features?.length) options.columns = options.min_columns = 12;
     return options;
   }
 

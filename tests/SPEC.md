@@ -88,6 +88,7 @@ They also find a few parts by their class names:
 | L-2 | The camera is full width by default. Without it, the features after it sit beside it, one per row, until they pass the bottom of the picture. A feature alone before a full-width camera takes the full width. | card.html "layout, camera full width", "layout, camera in one column", "layout, camera cells"; unit "featurePlaces" |
 | L-3 | A feature that shows nothing takes no place, and neither does Home Assistant's element around it. | features.html "empty", "focus, inner lens" |
 | L-4 | The window holds the feature beside the title, centered on the icon. Space under the window equals the space between rows, in every features style and position. The title row is the same height on every card. | card.html "gap", "inline job", "header" |
+| L-8 | The recommended size is the section's full width (12 columns) with the features in two columns, whether or not one sits beside the title, and in every view. The height fits the content. With the features at the bottom, the width is the tile card's. | card.html "grid" |
 | L-5 | Spacing follows the tile card (56 px title row, 42 px features, 36 px beside the title, 12 px between features). | features.html "heights", real Home Assistant |
 | L-6 | Home Assistant's features inside a Console card get one channel each, fitted to the 42 px controls. | card.html "console, Home Assistant features inside" |
 
