@@ -4,11 +4,11 @@
  */
 
 /**
- * Add an xTool card to the page: without an xTool style and expanded at
- * load unless the test sets them (the card's defaults are the model's style
+ * Add an xTool card to the page: without an xTool style and expanded when
+ * it loads unless the test sets them (the card's defaults are the model's style
  * and collapsed: see the "defaults" checks, which use addDefaultCard).
  */
-window.addCard = (title, config, options) => addDefaultCard(title, { style: { model: "none" }, expanded_at_load: true, ...config }, options);
+window.addCard = (title, config, options) => addDefaultCard(title, { style: { model: "none" }, views: { card_load: "expanded" }, ...config }, options);
 
 /** The config each card was last given by the checks (the card's own copy is private). */
 const configs = new WeakMap();

@@ -4,64 +4,19 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import {
-  choiceHelp, connectionBadgeField, deviceField, editorStyles, featuresStyleField, fieldHelper, fieldLabel, fire, fromForm, groupOf, innerSection, memo,
-  menuField, noteFeatures, productSection, select, StatesProvider, toForm, type Config, type HomeAssistant,
+  cardLoadField, choiceHelp, connectionBadgeField, createTileEditor, deviceField, editorStyles, featuresStyleField, fieldHelper, fieldLabel, fire, fromForm,
+  groupOf, innerSection, memo, menuField, noteFeatures, productSection, select, StatesProvider, toForm, type Config, type HomeAssistant, type TileEditor,
 } from "@gizmogoody/card-package";
 import { INTEGRATION, LOOK_OPTIONS, lookOf, overlayLooks, overlayStylesField, ownStyles } from "../machine/overlays";
 import { LOOKS, STYLES } from "../card/looks";
 import {
-  badgeOptions, cardGroups, DEFAULT_FEATURES_POSITION, DIRECTIONS, EDGES, featuresOptions, laserStatus, minimal, OWN_KEYS, PREVIEW_OPEN, PROGRESS_DEFAULTS,
-  progressOptions, SHOW_WHILE, statusBadgesOf, styleOf, tileConfig, withJobAttributes, xtoolStatusSensors,
+  badgeOptions, cardGroups, DEFAULT_FEATURES_POSITION, DIRECTIONS, EDGES, featuresOptions, INTERACTIONS, LASER_OFF, LASER_ON, laserStatus, minimal, OWN_KEYS, PREVIEW_VIEW,
+  PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, statusBadgesOf, styleOf, tileConfig, viewOptions, withJobAttributes,
 } from "../card/options";
 
-// Tile card options this card sets itself, so they are left out of its editor:
-// the laser is chosen above it (as a device), and the icon is the state picture
-const HIDDEN_TILE_OPTIONS = ["entity", "icon", "show_entity_picture"];
-
-function hideOptions(schema: Config[], entities?: string[]): Config[] {
-  return schema
-    .filter((item) => !HIDDEN_TILE_OPTIONS.includes(item.name))
-    .map((item) => {
-      if (Array.isArray(item.schema)) return { ...item, schema: hideOptions(item.schema, entities) };
-      // The entity picker offers the lasers' status sensors
-      if (item.name === "entity" && entities) return { ...item, selector: { entity: { include_entities: entities } } };
-      return item;
-    });
-}
-
-type TileEditor = HTMLElement & { hass?: HomeAssistant; lovelace?: unknown; xtoolEntities?: string[]; setConfig(config: Config): void };
-type TileCard = { getConfigElement(): Promise<TileEditor> };
-
-/**
- * The tile card's editor, with the options above left out. It is the tile
- * card's own editor class, so it keeps every future change to it. If a Home
- * Assistant update renames its form layout, the editor still works and
- * simply shows those options again.
- */
-function tileEditorType(): string | null {
-  if (customElements.get(TILE_EDITOR_TYPE)) return TILE_EDITOR_TYPE;
-  const Base = customElements.get("hui-tile-card-editor") as (new () => TileEditor & { _schema?: unknown }) | undefined;
-  if (!Base) return null;
-  customElements.define(TILE_EDITOR_TYPE, class extends Base {
-    constructor() {
-      super();
-      const original = this._schema;
-      if (typeof original !== "function") return;
-      let lastIn: unknown, lastKey: string | undefined, lastOut: unknown;
-      this._schema = (...args: unknown[]) => {
-        const schema = original.apply(this, args);
-        const key = (this.xtoolEntities ?? []).join(",");
-        if (schema !== lastIn || key !== lastKey) {
-          lastIn = schema;
-          lastKey = key;
-          lastOut = Array.isArray(schema) ? hideOptions(schema, this.xtoolEntities) : schema;
-        }
-        return lastOut;
-      };
-    }
-  });
-  return TILE_EDITOR_TYPE;
-}
+// The views menus' help
+const NO_CHANGE = "Do nothing: the view stays as it is.";
+const COMPACT_HELP = "Compact: shows the title row and the features chosen for the compact view.";
 
 export class XtoolCardEditor extends LitElement {
   static override styles = [editorStyles, css`
@@ -79,7 +34,7 @@ export class XtoolCardEditor extends LitElement {
   constructor() {
     super();
     // A new editor: its preview starts expanded
-    PREVIEW_OPEN.clear();
+    PREVIEW_VIEW.clear();
   }
 
   set hass(hass: HomeAssistant) {
@@ -130,12 +85,7 @@ export class XtoolCardEditor extends LitElement {
   }
 
   private async _loadTileEditor(): Promise<void> {
-    const helpers = await window.loadCardHelpers!();
-    helpers.createCardElement({ type: "tile", entity: this._config?.entity });
-    await customElements.whenDefined("hui-tile-card");
-    const original = await (customElements.get("hui-tile-card") as unknown as TileCard).getConfigElement();
-    const type = tileEditorType();
-    const editor = type ? document.createElement(type) as TileEditor : original;
+    const editor = await createTileEditor({ type: TILE_EDITOR_TYPE, entity: this._config?.entity ?? "", interactions: INTERACTIONS });
     editor.id = "tile";
     editor.addEventListener("config-changed", (ev) => {
       // The tile card's options changed: keep ours and pass the whole card on
@@ -153,7 +103,6 @@ export class XtoolCardEditor extends LitElement {
       editor.setConfig(tileConfig(this._config, this._hass));
       if (detail.entity) this._setTileEditorHass();
     });
-    editor.xtoolEntities = xtoolStatusSensors(this._hass);
     if (this._lovelace) editor.lovelace = this._lovelace;
     this._tileEditor = editor;
     this._setTileEditorHass();
@@ -195,6 +144,7 @@ export class XtoolCardEditor extends LitElement {
   }
 
   private _schema(c: Config, styled: boolean): Config[] {
+    const views = viewOptions(c);
     return [
       {
         type: "expandable", name: "features_options", title: "Features options",
@@ -232,16 +182,6 @@ export class XtoolCardEditor extends LitElement {
         ],
       },
       {
-        name: "collapsible", label: "Collapsible",
-        helper: "Tapping the card shows or hides its features, in place of the card's Tap behavior (under Interactions). Tapping the icon still works as set.",
-        selector: { boolean: {} },
-      },
-      ...(c.collapsible !== false ? [
-        { name: "expanded_at_load", label: "Expanded at load", selector: { boolean: {} } },
-        { name: "expand_when_powered_on", label: "Expand when powered on", selector: { boolean: {} } },
-        { name: "collapse_when_powered_off", label: "Collapse when powered off", selector: { boolean: {} } },
-      ] : []),
-      {
         type: "expandable", name: "progress_edge", title: "Progress edge",
         schema: [
           { name: "edge", label: "Edge", selector: select(EDGES) },
@@ -266,6 +206,22 @@ export class XtoolCardEditor extends LitElement {
           },
         ],
       },
+      {
+        type: "expandable", name: "views", title: "Views",
+        schema: [
+          cardLoadField(views.card_load),
+          menuField({
+            name: "laser_on", label: "When the laser turns on", choices: LASER_ON, chosen: views.laser_on,
+            lead: "The view the card changes to when the laser turns on.",
+            help: { none: NO_CHANGE, compact: COMPACT_HELP, expanded: "Expanded: shows every feature." },
+          }),
+          menuField({
+            name: "laser_off", label: "When the laser turns off", choices: LASER_OFF, chosen: views.laser_off,
+            lead: "The view the card changes to when the laser turns off.",
+            help: { none: NO_CHANGE, compact: COMPACT_HELP, collapsed: "Collapsed: shows only the title row." },
+          }),
+        ],
+      },
       ...overlayStylesField(this._hass, c.entity, c.overlay_styles),
     ];
   }
@@ -276,10 +232,7 @@ export class XtoolCardEditor extends LitElement {
       // The status light is the card's own option, shown with the badges
       badges: { ...toForm(badgeOptions(c, this._hass), cardGroups().badges), status_light: c.status_light !== false },
       progress_edge: progressOptions(c),
-      collapsible: c.collapsible !== false,
-      expanded_at_load: c.expanded_at_load === true,
-      collapse_when_powered_off: c.collapse_when_powered_off !== false,
-      expand_when_powered_on: c.expand_when_powered_on !== false,
+      views: viewOptions(c),
       // Style shows Integration until one of its own is chosen
       overlay_styles: Object.fromEntries(overlayLooks(this._hass, c.entity).map((look) => [look.name,
         { ...(LOOK_OPTIONS[look.kind].includes("style") ? { style: INTEGRATION } : {}), ...lookOf(c.overlay_styles, look.name) }])),
@@ -304,10 +257,7 @@ export class XtoolCardEditor extends LitElement {
       badges: fromForm({ ...badges, status: badges.status ?? [] }, cardGroups().badges),
       status_light: status_light !== false,
       progress_edge: { ...PROGRESS_DEFAULTS, ...(v.progress_edge ?? {}) },
-      collapsible: v.collapsible !== false,
-      expanded_at_load: v.expanded_at_load === true,
-      collapse_when_powered_off: v.collapse_when_powered_off !== false,
-      expand_when_powered_on: v.expand_when_powered_on !== false,
+      views: v.views,
       overlay_styles: ownStyles(v.overlay_styles),
     });
   };

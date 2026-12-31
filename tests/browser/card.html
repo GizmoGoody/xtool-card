@@ -19,6 +19,10 @@
   runChecks(async () => {
   const f2 = (status, more = {}) => makeHass({ "sensor.f2_status": status, ...more });
   const p2 = (status, more = {}) => makeHass({ "sensor.p2_status": status, ...more });
+  // One feature chosen for the compact view, of two
+  const compactFeatures = { features_position: "bottom", features: [{ type: "custom:xtool-job", views: { compact: true } }, { type: "custom:xtool-controls" }] };
+  // A card whose view nothing changes: every feature shows
+  const fixedView = { tap_action: { action: "more-info" }, double_tap_action: { action: "none" }, views: { card_load: "expanded", laser_on: "none", laser_off: "none" } };
   const jobFeatures = { features_position: "bottom", features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] };
 
   // The state pictures
@@ -71,7 +75,7 @@
 
   // The xTool styles and features styles
   const styles = {
-    f2UltraUv: addCard("f2_ultra_uv, match", { style: { model: "f2_ultra_uv" }, features_options: { style: "match" }, collapsible: false, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
+    f2UltraUv: addCard("f2_ultra_uv, match", { style: { model: "f2_ultra_uv" }, features_options: { style: "match" }, ...fixedView, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
     timeFormat: addCard("camera time, card's Time format total", { style: { model: "f2_ultra_uv" }, time_format: "total",
       features: [{ type: "custom:xtool-cameras", show_last_updated: true }] }, { hass: f2("idle"), height: 360 }),
     samePattern: addCard("f2_ultra_uv, reflections 4242", { style: { model: "f2_ultra_uv", reflections: 4242 }, features_options: { style: "match" }, ...jobFeatures }, { hass: f2("processing"), height: 220 }),
@@ -89,7 +93,7 @@
 
   // The space under the title, against Home Assistant's tile card fitted to
   // its content: in every style and features style, with the features below
-  // the title or the first beside it, collapsible (rows: auto)
+  // the title or the first beside it (rows: auto)
   const gapFeatures = [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }];
   const gapLooks = [["none", "console"], ["f2_ultra_uv", "match"], ["f2_ultra_uv", "flat"], ["f2_ultra_uv", "console"], ["p2_grey", "match"], ["p2_grey", "flat"], ["p2_grey", "console"]];
   const gapCards = [];
@@ -101,7 +105,7 @@
     const core = addCoreTile(`core tile, ${position}`, tile, size);
     for (const [style, look] of gapLooks) {
       const card = addCard(`gap: ${style}, ${look}, ${position}`,
-        { style: { model: style }, features_options: { style: look }, features_position: position, collapsible: true, features }, size);
+        { style: { model: style }, features_options: { style: look }, features_position: position, features }, size);
       gapCards.push({ card, core, style, look: style === "none" ? "match" : look, name: `${style}, ${look}, ${position}` });
     }
   }
@@ -113,26 +117,29 @@
   const bareCard = addDefaultCard("defaults, nothing set", { features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] },
     { hass: f2("idle"), height: rowsHeight(2) });
 
-  // Collapsing to the title
+  // The views
   try { localStorage.clear(); } catch (err) { /* no storage: the card still works */ }
-  const collapsible = addCard("tap shows or hides the features", { style: { model: "p2_grey" }, collapsible: true, ...jobFeatures }, { hass: f2("idle"), height: 220 });
-  const closedAtLoad = addCard("hidden at load", { entity: "sensor.p2_status", collapsible: true, expanded_at_load: false, ...jobFeatures }, { hass: p2("idle"), height: 220 });
-  const closedInline = addCard("hidden at load, inline", { collapsible: true, expanded_at_load: false, features_position: "inline",
+  const viewed = addCard("views", { style: { model: "p2_grey" }, ...compactFeatures }, { hass: f2("idle"), height: 220 });
+  const closedAtLoad = addDefaultCard("collapsed at load", { entity: "sensor.p2_status", style: { model: "none" }, ...jobFeatures }, { hass: p2("idle"), height: 220 });
+  const closedInline = addDefaultCard("collapsed at load, inline", { style: { model: "none" }, features_position: "inline",
     features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }] }, { hass: f2("idle"), height: 160 });
-  const autoCollapse = addCard("collapse when off", { entity: "sensor.p2_status", collapsible: true, ...jobFeatures }, { hass: p2("idle"), height: 220 });
-  const keepOpen = addCard("collapse when off: off", { entity: "sensor.p2_status", collapsible: true, collapse_when_powered_off: false, ...jobFeatures }, { hass: p2("idle"), height: 220 });
-  const noExpand = addCard("expand when powered on: off", { entity: "sensor.p2_status", collapsible: true, expand_when_powered_on: false, ...jobFeatures }, { hass: p2("idle"), height: 220 });
-  const expandOnly = addCard("expand when powered on, collapse off", { entity: "sensor.p2_status", collapsible: true, collapse_when_powered_off: false, ...jobFeatures }, { hass: p2("idle"), height: 220 });
-  const offAtLoad = addCard("off at load", { collapsible: true, ...jobFeatures }, { hass: f2("off"), height: 220 });
+  const p2View = (title, views) => addCard(title, { entity: "sensor.p2_status", ...compactFeatures, views: { card_load: "expanded", ...views } }, { hass: p2("idle"), height: 220 });
+  const followsPower = p2View("laser on and off");
+  const offNone = p2View("laser off: do nothing", { laser_off: "none" });
+  const offCompact = p2View("laser off: compact", { laser_off: "compact" });
+  const onNone = p2View("laser on: do nothing", { laser_on: "none" });
+  const onExpanded = p2View("laser on: expanded", { laser_on: "expanded", laser_off: "none" });
+  const offAtLoad = addCard("off at load", { ...compactFeatures }, { hass: f2("off"), height: 220 });
+  const offAtLoadCollapsed = addDefaultCard("off at load, collapsed", { ...compactFeatures, views: { laser_off: "compact" } }, { hass: f2("off"), height: 220 });
   const offStyled = addCard("off, p2", { style: { model: "p2_grey" }, ...jobFeatures }, { hass: f2("off"), height: 220 });
   const offOrange = addCard("off, f2_ultra_uv", { style: { model: "f2_ultra_uv" }, ...jobFeatures }, { hass: f2("off"), height: 220 });
   const noLight = addCard("no status light", { status_light: false }, { hass: f2("idle"), height: 80 });
   // Collapsed, with the P2's controls beside the title
-  const collapsedControls = addCard("collapsed, controls inline", { entity: "sensor.p2_status", collapsible: true, expanded_at_load: false, features_position: "inline",
+  const collapsedControls = addCard("collapsed, controls inline", { entity: "sensor.p2_status", views: {}, features_position: "inline",
     features: [{ type: "custom:xtool-controls" }, { type: "custom:xtool-job" }] }, { hass: p2("idle"), height: 120 });
 
   // A feature beside the title (features position: inline), and two columns of features
-  const inlineCard = addCard("inline job, f2_ultra_uv", { style: { model: "f2_ultra_uv" }, features_options: { style: "console" }, features_position: "inline", collapsible: false,
+  const inlineCard = addCard("inline job, f2_ultra_uv", { style: { model: "f2_ultra_uv" }, features_options: { style: "console" }, features_position: "inline", ...fixedView,
     features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }] }, { hass: f2("idle"), height: 280 });
   const camera = addCard("camera", { features: [{ type: "custom:xtool-cameras" }, { type: "custom:xtool-safetypro-if2-fan" }] }, { hass: f2("idle"), height: 120 });
 
@@ -142,7 +149,7 @@
     style: { model: "f2_ultra_uv", reflections: 4242 }, features_options: { style: "console", enabled_color: "purple", last_full_width: true }, status_light: true,
     badges: { status: ["alarm", "safety_key", "lid", "safety_checks", "firmware"] },
     progress_edge: { edge: "top", thickness: 4, starts_at: 0, ends_at: 100, direction: "clockwise", color: "state", show_percentage: false, show_while: ["processing", "paused"] },
-    collapsible: true, expanded_at_load: true, collapse_when_powered_off: true, expand_when_powered_on: true,
+    views: { card_load: "expanded", laser_on: "compact", laser_off: "collapsed" },
     state_content: ["state", "engraving_lens", "elapsed"], features_position: "inline",
     features: [
       { type: "custom:xtool-job", controls: ["start_pause", "start", "pause", "cancel"], show: "icons", ask_before_cancelling: true },
@@ -184,13 +191,13 @@
     oddBottom: addCard("bottom: one column", { features_position: "bottom", features_options: { last_full_width: false }, features: [{ type: "custom:xtool-job" },
       { type: "custom:xtool-controls" }, { type: "custom:xtool-safety" }] }, auto(f2("idle"))),
   };
-  // The smallest cards: the F2 Ultra UV's and the P2's, collapsible and not
+  // The smallest cards: the F2 Ultra UV's and the P2's, with views and without
   const minimum = {
     f2: addCard("F2 Ultra UV, minimum", { style: { model: "f2_ultra_uv" }, features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] }, auto(f2("idle"))),
-    f2Fixed: addCard("F2 Ultra UV, minimum, not collapsible", { style: { model: "f2_ultra_uv" }, collapsible: false,
+    f2Fixed: addCard("F2 Ultra UV, minimum, one view", { style: { model: "f2_ultra_uv" }, ...fixedView,
       features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] }, auto(f2("idle"))),
     p2: addCard("P2, minimum", { entity: "sensor.p2_status", style: { model: "p2_grey" }, features: [{ type: "custom:xtool-controls" }] }, auto(p2("idle"))),
-    p2Fixed: addCard("P2, minimum, not collapsible", { entity: "sensor.p2_status", style: { model: "p2_grey" }, collapsible: false,
+    p2Fixed: addCard("P2, minimum, one view", { entity: "sensor.p2_status", style: { model: "p2_grey" }, ...fixedView,
       features: [{ type: "custom:xtool-controls" }] }, auto(p2("idle"))),
   };
 
@@ -388,37 +395,39 @@
     check("p2, console", !styles.console.shadowRoot.getElementById("stripe"), "no line below the title row");
     check("no style", !frame(styles.plain).classList.contains("styled"), "no style: the theme's card");
 
-    // Collapsing
-    check("tap shows or hides the features", inner(collapsible).config.tap_action?.action === "fire-dom-event" && inner(collapsible).config.features.length === 2,
-      "a tap on the card toggles the features, which show at first");
-    const tap = () => inner(collapsible).shadowRoot.querySelector("ha-card").dispatchEvent(new CustomEvent("ll-custom", {
-      bubbles: true, composed: true, detail: inner(collapsible).config.tap_action,
-    }));
-    tap();
+    // The views: tap shows Compact, double tap Expanded, and the view shown again collapses the card
+    const shownIn = (card) => inner(card).config.features.map((f) => f.type.replace("custom:xtool-", "")).join();
+    const perform = async (card, interaction) => {
+      inner(card).perform(interaction);
+      await wait(50);
+      return shownIn(card);
+    };
+    const storedView = (entity) => JSON.parse(localStorage.getItem(`xtool-card:${entity}`) ?? "{}").view;
+    check("views", shownIn(viewed) === "job,controls", "Expanded shows every feature");
+    check("views", await perform(viewed, "tap_action") === "job", "a tap shows Compact: the features chosen for it");
+    check("views", storedView("sensor.f2_status") === "compact", "the browser remembers the view");
+    // A tap between the features (it reaches the card behind them) changes nothing
+    const pointAt = (el) => {
+      const box = el.getBoundingClientRect();
+      viewed.shadowRoot.querySelector(".frame").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, clientX: box.left + 2, clientY: box.top + 2 }));
+    };
+    pointAt(inner(viewed).shadowRoot.querySelector('hui-card-features[slot="features"]'));
+    check("views", await perform(viewed, "tap_action") === "job", "a tap between the features changes nothing");
+    pointAt(inner(viewed).shadowRoot.querySelector("ha-tile-icon"));
+    check("views", await perform(viewed, "tap_action") === "", "a tap on the title row collapses it");
+    check("views", await perform(viewed, "double_tap_action") === "job,controls", "a double tap shows Expanded");
+    check("views", await perform(viewed, "double_tap_action") === "", "and another collapses it");
+    await perform(viewed, "double_tap_action");
+    check("views", !inner(viewed).config.icon_tap_action, "an icon tap has no action of the card's");
+    check("collapsed at load", shownIn(closedAtLoad) === "", "a card loads collapsed by default");
+    const cycled = addCard("cycle", { ...compactFeatures, tap_action: { action: "view-cycle" }, views: {}, entity: "sensor.p2_status" }, { hass: p2("idle"), height: 220 });
     await wait(50);
-    check("tap shows or hides the features", inner(collapsible).config.features.length === 0, "a tap hides them");
-    check("tap shows or hides the features", localStorage.getItem("xtool-card:sensor.f2_status") === "0", "the browser remembers it");
-    tap();
-    await wait(50);
-    // A tap between the features (it reaches the card behind them) leaves them open
-    const featureArea = inner(collapsible).shadowRoot.querySelector('hui-card-features[slot="features"]').getBoundingClientRect();
-    collapsible.shadowRoot.querySelector(".frame").dispatchEvent(new PointerEvent("pointerdown", {
-      bubbles: true, composed: true, clientX: featureArea.left + 2, clientY: featureArea.top + 2,
-    }));
-    tap();
-    await wait(50);
-    check("tap shows or hides the features", inner(collapsible).config.features.length === 2, "a tap between the features leaves them open");
-    const title = inner(collapsible).shadowRoot.querySelector("ha-tile-icon").getBoundingClientRect();
-    collapsible.shadowRoot.querySelector(".frame").dispatchEvent(new PointerEvent("pointerdown", {
-      bubbles: true, composed: true, clientX: title.left + 2, clientY: title.top + 2,
-    }));
-    tap();
-    await wait(50);
-    check("tap shows or hides the features", inner(collapsible).config.features.length === 0, "a tap on the title row hides them");
-    tap();
-    await wait(50);
-    check("tap shows or hides the features", inner(collapsible).config.features.length === 2, "another tap shows them again");
-    check("hidden at load", inner(closedAtLoad).config.features.length === 0, "Expanded at load: off");
+    const steps = [shownIn(cycled), await perform(cycled, "tap_action"), await perform(cycled, "tap_action"), await perform(cycled, "tap_action")];
+    check("views", same(steps, ["", "job", "job,controls", ""]), `Cycle steps through the views (${steps.join(" | ")})`);
+    let refused = "";
+    try { document.createElement("xtool-card").setConfig({ entity: "sensor.f2_status", tap_action: { action: "view-compct" } }); } catch (err) { refused = err.message; }
+    check("views", refused.startsWith("Unknown tap_action.action: view-compct. Use view-compact"), `a misspelled view action is refused (${refused})`);
+    localStorage.removeItem("xtool-card:sensor.p2_status");
 
     // Collapsed: only the title row, its feature's keys in one line
     const inlineRow = deep(collapsedControls, "xtool-controls")[0]?.shadowRoot.querySelector(".row");
@@ -428,9 +437,9 @@
       `the feature beside the title keeps its ${inlineKeys.length} keys in one line, so the card is one row tall`);
 
     // The editor's preview: expanded when the editor opens, then only a tap changes it
-    try { localStorage.setItem("xtool-card:sensor.f2_status", "0"); } catch (err) { /* no storage */ }
+    try { localStorage.setItem("xtool-card:sensor.f2_status", JSON.stringify({ view: "collapsed" })); } catch (err) { /* no storage */ }
     document.createElement("xtool-card-editor");
-    const previewConfig = { type: "custom:xtool-card", entity: "sensor.f2_status", collapsible: true, expanded_at_load: false, ...jobFeatures };
+    const previewConfig = { type: "custom:xtool-card", entity: "sensor.f2_status", ...jobFeatures };
     const preview = document.createElement("xtool-card");
     preview.setConfig(previewConfig);
     preview.hass = f2("off");
@@ -438,6 +447,14 @@
     document.getElementById("cards").append(preview);
     await wait(50);
     check("editor preview", inner(preview).config.features.length === 2, "expanded when the editor opens, though collapsed at load, off and remembered collapsed");
+    const noteOf = (card) => textOf(deep(card, "ha-alert")[0]) ?? "";
+    check("compact note", noteOf(preview).includes("turn on Show in the compact view"), `a card with no feature chosen for Compact says how to choose one (${noteOf(preview)})`);
+    preview.setConfig({ ...previewConfig, ...compactFeatures });
+    await wait(50);
+    const chosenNote = noteOf(preview);
+    preview.setConfig({ ...previewConfig, ...fixedView });
+    await wait(50);
+    check("compact note", !chosenNote && !noteOf(preview) && !noteOf(closedAtLoad), "none once a feature is chosen, when nothing shows Compact, or while the dashboard is not edited");
     preview.setConfig({ ...previewConfig, features: [...jobFeatures.features, { type: "custom:xtool-safety" }] });
     preview.hass = f2("idle");
     preview.hass = f2("off");
@@ -447,12 +464,12 @@
     await wait(50);
     const drawn = deep(preview, "xtool-job, xtool-controls, xtool-safety").map((el) => el.localName).join();
     check("features changed", drawn === "xtool-safety,xtool-job", `other features in the same places are drawn as themselves (${drawn})`);
-    inner(preview).shadowRoot.querySelector("ha-card").dispatchEvent(new CustomEvent("ll-custom", { bubbles: true, composed: true, detail: inner(preview).config.tap_action }));
+    inner(preview).perform("tap_action");
     await wait(50);
     preview.setConfig({ ...previewConfig, style: { model: "p2_grey" } });
     await wait(50);
-    check("editor preview", inner(preview).config.features.length === 0 && localStorage.getItem("xtool-card:sensor.f2_status") === "0",
-      "a tap collapses it, and another change keeps it collapsed; the dashboard's remembered state is not touched");
+    check("editor preview", inner(preview).config.features.length === 0 && storedView("sensor.f2_status") === "collapsed",
+      "a tap shows Compact (no feature is chosen for it), and another change keeps it; the dashboard's remembered state is not touched");
     const rebuilt = document.createElement("xtool-card");
     rebuilt.setConfig({ ...previewConfig, style: { model: "p2_grey" } });
     rebuilt.hass = f2("idle");
@@ -470,12 +487,12 @@
     check("editor preview", inner(reopened).config.features.length === 2, "the editor opened again starts expanded");
     reopened.preview = false;
     await wait(50);
-    check("dashboard edit ends", inner(reopened).config.features.length === 0 && localStorage.getItem("xtool-card:sensor.f2_status") === "0",
+    check("dashboard edit ends", inner(reopened).config.features.length === 0 && storedView("sensor.f2_status") === "collapsed",
       "leaving edit mode returns the card to how the dashboard shows it (remembered collapsed)");
     reopened.preview = true;
     reopened.hass = f2("off");
     try { localStorage.removeItem("xtool-card:sensor.f2_status"); } catch (err) { /* no storage */ }
-    reopened.setConfig({ ...previewConfig, expanded_at_load: true });
+    reopened.setConfig({ ...previewConfig, views: { card_load: "expanded" } });
     reopened.hass = f2("off");
     reopened.preview = false;
     await wait(50);
@@ -484,60 +501,43 @@
     rebuilt.remove();
     reopened.remove();
 
-    // Collapse when off: closes as the machine turns off, opens as it turns on
-    autoCollapse.hass = p2("unavailable");
-    keepOpen.hass = p2("unavailable");
-    await wait(50);
-    check("collapse when off", inner(autoCollapse).config.features.length === 0, "turning off collapses the card");
-    check("collapse when off", localStorage.getItem("xtool-card:sensor.p2_status") !== "0", "the browser keeps the tapped choice");
-    check("collapse when off: off", inner(keepOpen).config.features.length === 2, "with the option off, the card stays open");
-    autoCollapse.hass = p2("idle");
-    await wait(50);
-    check("collapse when off", inner(autoCollapse).config.features.length === 2, "turning on expands it again");
-    // Expand when powered on: off, the card stays collapsed as the machine turns on
-    noExpand.hass = p2("unavailable");
-    await wait(50);
-    noExpand.hass = p2("idle");
-    await wait(50);
-    check("expand when powered on: off", inner(noExpand).config.features.length === 0, "with Expand when powered on off, the card stays collapsed");
-    // Collapse off, Expand on: a card collapsed by a tap expands as the machine turns on
-    const tapCard = (card) => inner(card).shadowRoot.querySelector("ha-card").dispatchEvent(new CustomEvent("ll-custom", {
-      bubbles: true, composed: true, detail: inner(card).config.tap_action,
-    }));
-    tapCard(expandOnly);
-    await wait(30);
-    expandOnly.hass = p2("unavailable");
-    await wait(50);
-    check("expand when powered on, collapse off", inner(expandOnly).config.features.length === 0, "a card collapsed by a tap stays collapsed as the machine turns off");
-    expandOnly.hass = p2("idle");
-    await wait(50);
-    check("expand when powered on, collapse off", inner(expandOnly).config.features.length === 2, "and expands as it turns on");
-    // A tap while the machine is off: Expand when powered on still expands it as it turns on
-    autoCollapse.hass = p2("unavailable");
-    await wait(50);
-    tapCard(autoCollapse);
-    await wait(30);
-    tapCard(autoCollapse);
-    await wait(30);
-    autoCollapse.hass = p2("idle");
-    await wait(50);
-    check("collapse when off", inner(autoCollapse).config.features.length === 2, "tapped while the machine was off, it still expands as it turns on");
-    check("off at load", inner(offAtLoad).config.features.length === 0, "a card that loads while the machine is off is collapsed");
-    const tapOff = () => inner(offAtLoad).shadowRoot.querySelector("ha-card").dispatchEvent(new CustomEvent("ll-custom", {
-      bubbles: true, composed: true, detail: inner(offAtLoad).config.tap_action,
-    }));
-    tapOff();
-    await wait(50);
-    check("off at load", inner(offAtLoad).config.features.length === 2, "a tap still opens it while off");
+    // The laser's power: Compact when it turns on, Collapsed when it turns off, unless set otherwise
+    const power = [followsPower, offNone, offCompact, onNone, onExpanded];
+    const setPower = async (hass) => {
+      for (const card of power) card.hass = hass;
+      await wait(50);
+    };
+    await perform(onExpanded, "double_tap_action");
+    localStorage.removeItem("xtool-card:sensor.p2_status");
+    await setPower(p2("unavailable"));
+    check("laser off", shownIn(followsPower) === "", "turning off collapses the card");
+    check("laser off", storedView("sensor.p2_status") === undefined, "the browser keeps the view an interaction chose, not this one");
+    check("laser off", shownIn(offNone) === "job,controls" && shownIn(offCompact) === "job", "Do nothing leaves the view, and Compact shows it");
+    check("laser off", shownIn(onExpanded) === "", "a collapsed card stays collapsed");
+    await setPower(p2("idle"));
+    check("laser on", shownIn(followsPower) === "job", "turning on shows Compact");
+    check("laser on", shownIn(onNone) === "" && shownIn(onExpanded) === "job,controls", "Do nothing leaves the view, and Expanded shows it");
+    await setPower(p2("processing"));
+    await setPower(p2("finished"));
+    await setPower(p2("idle"));
+    check("laser on", shownIn(followsPower) === "job" && shownIn(onNone) === "" && shownIn(onExpanded) === "job,controls", "a job changes nothing");
+    // Tapped while the laser is off, it still follows the laser as it turns on
+    await setPower(p2("unavailable"));
+    await perform(followsPower, "tap_action");
+    await perform(followsPower, "tap_action");
+    await setPower(p2("idle"));
+    check("laser on", shownIn(followsPower) === "job", "tapped while the laser was off, it still shows Compact as the laser turns on");
+    check("off at load", shownIn(offAtLoad) === "", "a card that loads while the laser is off is collapsed");
+    check("off at load", shownIn(offAtLoadCollapsed) === "", "and with Compact for off, a collapsed card is not opened");
+    check("off at load", await perform(offAtLoad, "double_tap_action") === "job,controls", "an interaction still opens it while off");
     offAtLoad.hass = f2("idle");
     await wait(50);
     offAtLoad.hass = f2("off");
     await wait(50);
-    check("off at load", inner(offAtLoad).config.features.length === 0, "turning off again collapses it");
-    check("hidden at load, inline", inner(closedInline).config.features.map((f) => f.type).join() === "custom:xtool-job",
-      "collapsed, the feature beside the title stays, as on a tile card");
-    check("f2_ultra_uv, match", !inner(styles.f2UltraUv).config.tap_action, "with Collapsible off, the Tap behavior is the card's own");
-    check("defaults", inner(defaultCard).config.tap_action?.action === "fire-dom-event", "Collapsible is on by default: a tap shows or hides the features");
+    check("off at load", shownIn(offAtLoad) === "", "turning off again collapses it");
+    localStorage.clear();
+    check("collapsed at load, inline", shownIn(closedInline) === "job", "collapsed, the feature beside the title stays, as on a tile card");
+    check("f2_ultra_uv, match", inner(styles.f2UltraUv).config.tap_action?.action === "more-info", "a Home Assistant action chosen for tap is the tile card's own");
 
     // When off, only the window darkens
     const offFrame = frame(offStyled);
@@ -576,7 +576,7 @@
     check("inline job", group.shadowRoot.adoptedStyleSheets.length === 1, "removed from the feature group, once");
 
     // The card's height follows its content, in every case
-    const sized = [inlineCard, camera, collapsible, defaultCard, ...Object.values(layouts), ...Object.values(minimum)];
+    const sized = [inlineCard, camera, viewed, defaultCard, ...Object.values(layouts), ...Object.values(minimum)];
     check("grid", sized.every((card) => card.getGridOptions().rows === "auto" && !("min_rows" in card.getGridOptions())),
       `rows: auto for every card, with no fixed minimum (${sized.map((card) => card.getGridOptions().rows).join(", ")})`);
     check("grid", inlineCard.getGridOptions().columns === inner(inlineCard).getGridOptions().columns, "the tile card's columns");
@@ -593,7 +593,7 @@
     const titled = [...Object.values(minimum), layouts.f2Max, layouts.p2Max, layouts.odd];
     check("header", titled.every((card) => Math.abs(titleRow(card) - titleRow(minimum.f2)) < 0.5)
       && Math.abs(parseFloat(windowBox(minimum.f2Fixed).style.height) - parseFloat(windowBox(minimum.f2).style.height)) < 0.5,
-      `a minimum card that is not collapsible has the same title row as the others (${titled.map((card) => Math.round(titleRow(card))).join(", ")} px)`);
+      `a minimum card with one view has the same title row as the others (${titled.map((card) => Math.round(titleRow(card))).join(", ")} px)`);
 
     // Where the features below the title sit
     const placesOf = (card) => {
@@ -793,12 +793,12 @@
 
     // The corners: the same expanded as collapsed
     const roundCard = (expanded) => {
-      const card = addCard(expanded ? "round, expanded" : "round, collapsed", { collapsible: true, expanded_at_load: expanded, ...jobFeatures }, { height: expanded ? 200 : 56 });
+      const card = addCard(expanded ? "round, expanded" : "round, collapsed", { views: { card_load: expanded ? "expanded" : "collapsed" }, ...jobFeatures }, { height: expanded ? 200 : 56 });
       card.parentElement.style.setProperty("--ha-card-border-radius", "60px");
       return card;
     };
     const roundOpen = roundCard(true), roundClosed = roundCard(false);
-    const plainOpen = addCard("theme corners, expanded", { collapsible: true, expanded_at_load: true, ...jobFeatures }, { height: 200 });
+    const plainOpen = addCard("theme corners, expanded", { ...jobFeatures }, { height: 200 });
     await wait(150);
     const cornerOf = (card) => getComputedStyle(card.shadowRoot.querySelector(".frame")).borderTopLeftRadius;
     const tileCorner = (card) => getComputedStyle(tileOf(card).shadowRoot.querySelector("ha-card")).borderTopLeftRadius;

@@ -2,7 +2,9 @@
 // editor). Home Assistant reads the form as soon as it hands the editor its
 // configuration, so the form is drawn at once, in the element itself.
 import { html, nothing, render } from "lit";
-import { fieldHelper, fieldLabel, fire, latestOf, memo, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
+import {
+  COMPACT_FIELD, fieldHelper, fieldLabel, fire, inCompact, latestOf, memo, setCompact, type Config, type FeatureContext, type HomeAssistant,
+} from "@gizmogoody/card-package";
 import { featureOf } from "../features";
 
 export class XtoolFeatureEditor extends HTMLElement {
@@ -44,8 +46,8 @@ export class XtoolFeatureEditor extends HTMLElement {
   private _render(): void {
     const form = this._form();
     if (!form) return;
-    render(form ? html`<ha-form .hass=${this._hass} .schema=${memo(form.schema)}
-      .data=${form.data(this._config!)} .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>` : nothing, this);
+    render(form ? html`<ha-form .hass=${this._hass} .schema=${memo([...form.schema, COMPACT_FIELD])}
+      .data=${{ ...form.data(this._config!), compact: inCompact(this._config) }} .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>` : nothing, this);
   }
 
   /** Only what differs from the feature's defaults is written (see XtoolElement.minimal, which the card's Save uses too). */
@@ -53,11 +55,12 @@ export class XtoolFeatureEditor extends HTMLElement {
     ev.stopPropagation();
     const form = this._form();
     if (!form || !this._hass) return;
-    const data: Config = { ...ev.detail.value };
+    const { compact, ...data }: Config = ev.detail.value;
     // A field that was emptied is not set
     for (const [key, value] of Object.entries(data)) if (value === "") delete data[key];
     const settings = form.save ? form.save(data) : data;
-    this._config = featureOf(this._config)!.minimal({ type: this._config!.type, ...settings }, this._hass, this._context?.entity_id);
+    const next = setCompact({ type: this._config!.type, ...settings }, compact === true);
+    this._config = featureOf(this._config)!.minimal(next, this._hass, this._context?.entity_id);
     fire(this, "config-changed", { config: this._config });
     // Some options show only for some choices
     this._render();

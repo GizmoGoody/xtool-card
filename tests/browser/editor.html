@@ -173,22 +173,41 @@
       `badges and the progress edge are saved, the edge with only the options that differ from the defaults (${JSON.stringify(fired.progress_edge)})`);
     check("editor", !fieldOf(form, "style"), "the features style is hidden");
 
-    // Tap to show or hide the features
-    changeForm(form, { collapsible: true, expanded_at_load: true });
-    check("editor", !("collapsible" in fired) && fired.expanded_at_load === true && !("collapse_when_powered_off" in fired) && !("expand_when_powered_on" in fired),
-      "the collapse options are saved; Collapsible, Collapse when powered off and Expand when powered on, on by default, are left out");
-    changeForm(form, { collapsible: true, expanded_at_load: false });
-    check("editor", !("expanded_at_load" in fired), "Expanded at load is off by default: off, it is left out");
-    check("editor", editor.shadowRoot.getElementById("form").data.collapsible === true, "Collapsible is on by default");
-    const formSchema = editor.shadowRoot.getElementById("form").schema;
-    check("editor", formSchema.find((s) => s.name === "expanded_at_load")?.label === "Expanded at load", "Expanded at load is offered");
-    const powerOptions = formSchema.map((s) => s.name).filter((n) => ["collapse_when_powered_off", "expand_when_powered_on"].includes(n));
-    check("editor", formSchema.find((s) => s.name === "collapse_when_powered_off")?.label === "Collapse when powered off"
-      && formSchema.find((s) => s.name === "expand_when_powered_on")?.label === "Expand when powered on" && powerOptions.join() === "expand_when_powered_on,collapse_when_powered_off",
-      "Expand when powered on is offered, with Collapse when powered off after it");
-    changeForm(form, { collapsible: false });
-    check("editor", fired.collapsible === false && !("expanded_at_load" in fired) && !("collapse_when_powered_off" in fired) && !("expand_when_powered_on" in fired)
-      && !editor.shadowRoot.getElementById("form").schema.some((s) => s.name === "expanded_at_load"), "turned off, it is saved, and the options under it are removed");
+    // The views: their defaults, and each menu's help
+    check("editor, views", same(form.data.views, { card_load: "collapsed", laser_on: "compact", laser_off: "collapsed" }) && !("views" in fired),
+      `Collapsed when the card loads and when the laser turns off, Compact when it turns on, not written (${JSON.stringify(form.data.views)})`);
+    check("editor, views", ["card_load", "laser_on", "laser_off"].map((name) => fieldOf(form, name).label).join() === "When the card loads,When the laser turns on,When the laser turns off"
+      && fieldOf(form, "laser_on").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Expanded"
+      && fieldOf(form, "laser_off").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Collapsed"
+      && fieldOf(form, "laser_on").helper.includes("Compact:") && !fieldOf(form, "laser_on").helper.includes("Expanded:"), "each with its choices, and the chosen one's help");
+    changeForm(form, { views: { card_load: "expanded", laser_on: "none" } });
+    check("editor, views", same(fired.views, { card_load: "expanded", laser_on: "none" }), `only what differs is saved (${JSON.stringify(fired.views)})`);
+    changeForm(form, { views: { card_load: "collapsed", laser_on: "compact" } });
+    check("editor, views", !("views" in fired), "back at the defaults, the group is left out");
+    // The interactions: the card's views are in the tile editor's menus
+    const tapMenu = tile.field("card_tap_action"), doubleMenu = tile.field("card_double_tap_action");
+    check("editor, interactions", tapMenu?.selector.select.options.map((o) => o.label).join() === "Compact view,Expanded view,Cycle through the views,Home Assistant action"
+      && tile.config.card_tap_action === "view-compact" && !!doubleMenu && tile.config.card_double_tap_action === "view-expanded",
+      "Tap shows Compact and double tap Expanded by default");
+    tile.change({ card_tap_action: "view-expanded" });
+    check("editor, interactions", same(fired.tap_action, { action: "view-expanded" }) && !("double_tap_action" in fired), "another choice is saved by its name");
+    tile.change({ card_tap_action: "view-compact" });
+    check("editor, interactions", !("tap_action" in fired), "the default is left out");
+    // Show in the compact view, in every feature's settings
+    const compactEditor = document.createElement("xtool-feature-editor");
+    let compactFired;
+    compactEditor.addEventListener("config-changed", (ev) => (compactFired = ev.detail.config));
+    compactEditor.hass = makeHass();
+    compactEditor.context = { entity_id: "sensor.f2_status" };
+    compactEditor.setConfig({ type: "custom:xtool-job" });
+    const compactForm = compactEditor.querySelector("ha-form");
+    check("feature, compact", compactForm.schema.at(-1).label === "Show in the compact view" && compactForm.data.compact === false, "offered, off by default");
+    changeForm(compactForm, { compact: true });
+    check("feature, compact", same(compactFired, { type: "custom:xtool-job", views: { compact: true } }), `turned on, it alone is saved (${JSON.stringify(compactFired)})`);
+    changeForm(compactForm, { show: "both" });
+    check("feature, compact", same(compactFired, { type: "custom:xtool-job", show: "both", views: { compact: true } }), "and kept with another change");
+    changeForm(compactForm, { compact: false, show: "icons" });
+    check("feature, compact", same(compactFired, { type: "custom:xtool-job" }), "turned off, it is left out");
 
     // Last feature full width: on by default, offered with the features beside the title
     const lastOption = () => fieldOf(editor.shadowRoot.getElementById("form"), "last_full_width");

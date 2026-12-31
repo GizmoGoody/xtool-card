@@ -186,8 +186,9 @@
     for (const [config, message] of [
       [{ type: "custom:xtool-job", controls: ["stop"] }, "Unknown controls: stop. Use a list of start_pause, start, pause or cancel"],
       [{ type: "custom:xtool-job", show: "text" }, "Unknown show: text. Use icons, names or both"],
-      [{ type: "custom:xtool-job", ask: false }, "Unknown option: ask. Use controls, show or ask_before_cancelling"],
+      [{ type: "custom:xtool-job", ask: false }, "Unknown option: ask. Use controls, show, ask_before_cancelling or views"],
       [{ type: "custom:xtool-job", ask_before_cancelling: "no" }, "Unknown ask_before_cancelling: no. Use true or false"],
+      [{ type: "custom:xtool-job", views: { compact: "yes" } }, "Unknown views.compact: yes. Use true or false"],
       [{ type: "custom:xtool-cameras", camera_view: "stream" }, "Unknown camera_view: stream. Use auto or live"],
       [{ type: "custom:xtool-cameras", additional_camera: { view: "stream" } }, "Unknown additional_camera.view: stream. Use auto or live"],
       [{ type: "custom:xtool-cameras", additional_camera: "camera.garage" }, "additional_camera must be a group with entity, exposure or view"],
@@ -1238,7 +1239,7 @@
     const cameraNames = cameraOptions.querySelector("ha-form").schema.map((s) => s.name);
     const f2Form = cameraOptions.querySelector("ha-form");
     const f2Lists = ["all_cameras", "per_camera"].map((name) => f2Form.schema.find((f) => f.name === name));
-    check("camera, options", cameraNames.join() === "camera,camera_view,additional_camera,all_cameras,per_camera,show,keep_aspect_ratio,show_last_updated,full_width" && f2Lists.every((l) => l.selector.select.reorder)
+    check("camera, options", cameraNames.join() === "camera,camera_view,additional_camera,all_cameras,per_camera,show,keep_aspect_ratio,show_last_updated,full_width,compact" && f2Lists.every((l) => l.selector.select.reorder)
       && f2Lists.flatMap((l) => l.selector.select.options.map((o) => o.label)).join() === "Camera buttons,Camera toggle,Perspective,Crop"
       && [...f2Form.data.all_cameras, ...f2Form.data.per_camera].join() === "camera_buttons,perspective,crop",
       `the camera buttons, the camera toggle, Crop and the perspective, chosen and ordered, all but the toggle by default (${cameraNames.join(", ")})`);
@@ -1312,7 +1313,7 @@
     fanOptions.context = { entity_id: "sensor.f2_status" };
     fanOptions.setConfig({ type: "custom:xtool-safetypro-if2-fan" });
     const fanForm = fanOptions.querySelector("ha-form");
-    check("IF2 fan, options", fanForm.schema.map((s) => s.name).join() === "controls,show" && fanForm.data.show === "icons"
+    check("IF2 fan, options", fanForm.schema.map((s) => s.name).join() === "controls,show,compact" && fanForm.data.show === "icons"
       && fanForm.data.controls.join() === "fan_off,fan_auto,fan_speed" && fanForm.schema[0].selector.select.reorder,
       `Keys (all, in order, by default) and Show (${fanForm.schema.map((s) => s.name).join(", ")})`);
     fan = addFeature({ type: "custom:xtool-safetypro-if2-fan", show: "names", controls: ["fan_speed", "fan_off"] }, { hass: makeHass() });

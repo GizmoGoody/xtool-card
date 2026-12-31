@@ -4,7 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { CARD_TYPE, cssColor, ENABLED, FEATURE_EDITOR_TYPE } from "../const";
 import {
-  checkGroup, entityName, faceOf, hideFeature, minimalGroup, showField, showOption, SHOWS, type Config, type FeatureContext, type HomeAssistant,
+  checkGroup, entityName, faceOf, hideFeature, inCompact, minimalGroup, setCompact, showField, showOption, SHOWS, type Config, type FeatureContext, type HomeAssistant,
   type OptionGroup,
 } from "@gizmogoody/card-package";
 import { categoryOf, controlOf, CONTROLS, present, resolved, type Control, type Moment } from "../machine/controls";
@@ -207,17 +207,20 @@ export class XtoolElement extends LitElement {
       } : {}),
       ...(this.display ? { show: showOption(this.display) } : {}),
       ...Object.fromEntries(options.map((option) => [option.name, { type: option.selector ? "text" : "boolean", default: option.default ?? true }])),
+      // Show in the compact view (views.compact), in every feature's settings
+      views: {},
     };
   }
 
   /** Check the feature's settings; a wrong option or value throws, naming what it can be. path: where they are, such as features[2]. */
   static check(config: Config, path = ""): void {
     checkGroup(config, this.settings(), path, ["type"]);
+    checkGroup(config.views, { compact: { type: "boolean" } }, path ? `${path}.views` : "views");
   }
 
   /** The feature as a Save writes it: without its settings at their defaults for the laser. */
   static minimal(config: Config, hass: HomeAssistant, entityId?: string): Config {
-    return minimalGroup(config, this.settings(deviceOf(hass, entityId), hass));
+    return setCompact(minimalGroup(config, this.settings(deviceOf(hass, entityId), hass)), inCompact(config));
   }
 
   /** The feature's editor form for its settings now (config): its controls, Show and options. */

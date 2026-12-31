@@ -1,11 +1,14 @@
 // The xTool card: Home Assistant's tile card, wrapped. The tile card still
 // draws the name, state, actions and features. The card adds the state
 // picture in place of the icon, the status and connection badges, the
-// status light, the progress edge, an optional xTool style, and showing or
-// hiding the features with a tap.
+// status light, the progress edge, an optional xTool style, and its views:
+// Collapsed, Compact and Expanded.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
-import { cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
-import { adopt, boxIn, featurePlaces, featureRadius, findAllDeep, findDeep, groupOf, InnerTile, sameValues, sheetOf, showsConnection, StatesProvider, statesWith, type Config, type HassEntity, type HomeAssistant, type TileCard } from "@gizmogoody/card-package";
+import { CARD_TYPE, cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
+import {
+  adopt, amongFeatures, boxIn, cardActionFrom, CardMemory, featurePlaces, featureRadius, featuresIn, findAllDeep, findDeep, groupOf, InnerTile, nextView,
+  sameValues, sheetOf, showsConnection, StatesProvider, statesWith, VIEWS, type Config, type HassEntity, type HomeAssistant, type TileCard, type View,
+} from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
 import { lightOf, phaseOf, type Profile } from "../machine/models";
@@ -15,8 +18,8 @@ import { checkFeatures, FEATURE_TAGS } from "../features";
 import { XtoolControls, XtoolJob } from "../features/keyed";
 import { CHANNEL_PAD, FLAT, glassReflections, LOOKS, TONE, WINDOW_MARGIN, type Look } from "./looks";
 import {
-  BADGE_RING, badgeOptions, BAR_DIRECTION, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal, PART_ATTRIBUTES, PREVIEW_OPEN,
-  PROGRESS_DEFAULTS, progressOptions, sensorAttributes, styleOf, styleOptions, tileConfig, TRACK, xtoolStatusSensors,
+  BADGE_RING, badgeOptions, BAR_DIRECTION, checkConfig, compactEmpty, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, INTERACTIONS, minimal, PART_ATTRIBUTES,
+  PREVIEW_VIEW, PROGRESS_DEFAULTS, progressOptions, sensorAttributes, styleOf, styleOptions, tileConfig, TRACK, viewChanges, viewOptions, xtoolStatusSensors,
 } from "./options";
 import { reducedMotion, statePicture } from "./picture";
 import { cardStyles, HA_CONTROL_SHEET, LIGHT_SHEET } from "./styles";
@@ -61,6 +64,16 @@ function haControlOf(slide: Element): Element {
   return el ?? slide;
 }
 
+// Shown while the dashboard is edited, for a card whose Compact view is empty
+const COMPACT_NOTE = "The compact view shows no feature yet. To choose one, open this card's editor, open a feature's settings, turn on Show in the compact view, and select Save.";
+let alertLoaded = false;
+/** Home Assistant loads its alert with the markdown card. */
+function loadAlert(): void {
+  if (alertLoaded || customElements.get("ha-alert")) return;
+  alertLoaded = true;
+  void window.loadCardHelpers?.().then((helpers) => helpers.createCardElement({ type: "markdown", content: "" }));
+}
+
 let lightSheet: CSSStyleSheet | undefined;
 let plainSheet: CSSStyleSheet | undefined;
 
@@ -80,7 +93,9 @@ export class XtoolCard extends LitElement {
   private get _tile(): TileCard | undefined {
     return this._innerTile.element;
   }
-  private _open = false;
+  private _view: View = "collapsed";
+  // The view this browser remembers for the laser's card
+  private _memory?: CardMemory;
   private _wasOff?: boolean;
   private _preview?: boolean;
   private _layoutValue?: string;
@@ -143,8 +158,8 @@ export class XtoolCard extends LitElement {
     this._style = styleOf(config, this._hass);
     // The cameras draw the overlays in the card's Overlay styles
     TARGETS.dispatchEvent(new Event("change"));
-    this._open = config.collapsible === false ? true
-      : this._preview ? PREVIEW_OPEN.get(config.entity) ?? true : this._storedOpen() ?? config.expanded_at_load === true;
+    this._memory = new CardMemory(CARD_TYPE, config.entity);
+    this._view = this._preview ? PREVIEW_VIEW.get(config.entity) ?? "expanded" : this._loadView();
     this._wasOff = undefined;
     this._configureTile();
     this._picture = undefined;
@@ -156,7 +171,7 @@ export class XtoolCard extends LitElement {
   }
 
   private _configureTile(): void {
-    this._innerTile.configure(innerTileConfig(this._config!, this._open, this._hass));
+    this._innerTile.configure(innerTileConfig(this._config!, this._view, this._hass));
   }
 
   /** The tile card gets the changed hass, and so does the states context inside the card. */
@@ -203,14 +218,14 @@ export class XtoolCard extends LitElement {
 
   // Dashboard properties the tile card uses. In the editor's preview and
   // while the dashboard is edited, the card starts expanded and changes only
-  // when tapped (see PREVIEW_OPEN); when the edit ends, it returns to how it
+  // when tapped (see PREVIEW_VIEW); when the edit ends, it returns to how it
   // is shown on the dashboard
   set preview(value: boolean) {
     const was = this._preview;
     this._preview = value;
     this._innerTile.preview = value;
-    if (!this._config || this._config.collapsible === false || !value === !was) return;
-    this._setOpen(value ? PREVIEW_OPEN.get(this._config.entity) ?? true : this._dashboardOpen(), false);
+    if (!this._config || !value === !was) return;
+    this._setView(value ? PREVIEW_VIEW.get(this._config.entity) ?? "expanded" : this._dashboardView(), false);
   }
 
   get preview(): boolean | undefined {
@@ -226,23 +241,33 @@ export class XtoolCard extends LitElement {
     return this._layoutValue;
   }
 
-  /** Whether the card is expanded on the dashboard: as last tapped, else as set, and collapsed while the machine is off when it follows the power. */
-  private _dashboardOpen(): boolean {
-    if (this._wasOff && this._config!.collapse_when_powered_off !== false) return false;
-    return this._storedOpen() ?? this._config!.expanded_at_load === true;
+  /** The view to load: as this browser remembers it, or as views.card_load has it when no interaction changes the view. */
+  private _loadView(): View {
+    return this._memory!.load(viewOptions(this._config).card_load, viewChanges(this._config));
+  }
+
+  /** The view on the dashboard: the view to load, and no more than views.laser_off while the laser is off. */
+  private _dashboardView(): View {
+    return this._wasOff ? this._offView(this._loadView()) : this._loadView();
+  }
+
+  /** The view of a card that is shown while the laser is off already: views.laser_off can only show less. */
+  private _offView(view: View): View {
+    const off = viewOptions(this._config).laser_off;
+    return off !== "none" && VIEWS.indexOf(off) < VIEWS.indexOf(view) ? off : view;
   }
 
   getCardSize(): number {
     // A camera picture is about five rows tall; every other feature is one
-    const features: Config[] = this._config?.features ?? [];
+    const features = featuresIn(this._view, this._config?.features);
     const rows = features.reduce((sum, f) => sum + (f?.type === "custom:xtool-cameras" ? 5 : 1), 0);
-    return 1 + (this._open === false ? 0 : rows);
+    return 1 + rows;
   }
 
   /**
    * The tile card's columns, and a height that follows the content (rows:
-   * auto): a camera's picture grows with the width, a collapsible card's
-   * features come and go, and the features take the rows their layout
+   * auto): a camera's picture grows with the width, the features
+   * come and go with the view, and the features take the rows their layout
    * needs. A fixed row count would leave a taller cell than the content,
    * and the tile card would share the spare height out above the title.
    */
@@ -267,7 +292,11 @@ export class XtoolCard extends LitElement {
 
   protected override render(): TemplateResult | typeof nothing {
     if (!this._config) return nothing;
-    return html`<div class="frame" @pointerdown=${this._pointerDown} @ll-custom=${this._toggle}>
+    const noted = !!this._preview && compactEmpty(this._config);
+    this.toggleAttribute("noted", noted);
+    if (noted) loadAlert();
+    return html`${noted ? html`<ha-alert alert-type="info">${COMPACT_NOTE}</ha-alert>` : nothing}
+      <div class="frame" @pointerdown=${this._pointerDown} @ll-custom=${this._interaction}>
         <div class="clip under"><div id="body"></div><div id="window"></div><div id="areas"></div></div>
         ${this._tile ?? nothing}
         <div class="clip over"><div id="edge"><div class="sweep"></div></div><span id="pct"></span></div>
@@ -296,68 +325,44 @@ export class XtoolCard extends LitElement {
     return this.renderRoot.querySelector<T>(selector)!;
   }
 
-  // A tap on the card shows or hides the features (see innerTileConfig),
-  // except a tap between the features, which reaches the card behind them
+  // An interaction set to one of the card's actions changes its view (see
+  // INTERACTIONS), except one between the features, which reaches the card
+  // behind them
   private _pointerDown = (ev: PointerEvent): void => {
     this._tapAt = { x: ev.clientX, y: ev.clientY };
   };
 
-  private _toggle = (ev: Event): void => {
-    if ((ev as CustomEvent).detail?.xtool_card !== "toggle") return;
+  private _interaction = (ev: Event): void => {
+    const action = cardActionFrom(ev, INTERACTIONS);
+    if (!action) return;
     ev.stopPropagation();
     const at = this._tapAt;
     this._tapAt = undefined;
-    if (this._open && at && this._amongFeatures(at)) return;
-    this._setOpen(!this._open);
+    if (this._view !== "collapsed" && at && amongFeatures(this._tile, at)) return;
+    const to = nextView(this._view, action);
+    if (to) this._setView(to);
   };
 
-  /** True when a point is in one of the tile card's feature areas. */
-  private _amongFeatures({ x, y }: { x: number; y: number }): boolean {
-    return [...(this._tile?.shadowRoot?.querySelectorAll("hui-card-features") ?? [])].some((features) => {
-      const box = features.getBoundingClientRect();
-      return box.width > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-    });
-  }
-
-  // Whether the features are shown is remembered in this browser, per laser
-  private get _storageKey(): string {
-    return `xtool-card:${this._config?.entity}`;
-  }
-
-  private _storedOpen(): boolean | undefined {
-    try {
-      const v = window.localStorage.getItem(this._storageKey);
-      return v === null ? undefined : v === "1";
-    } catch {
-      return undefined;
-    }
-  }
-
   /**
-   * A collapsible card follows the machine's power, each option on its own:
-   * - Collapse when powered off: the card collapses when the machine turns
-   *   off (or is off as the card loads).
-   * - Expand when powered on: the card expands when the machine turns on.
-   * An option that is off leaves the card as it is. The browser keeps the
-   * choice made by a tap, not these.
+   * The card follows the laser's power, as its views options say: to
+   * views.laser_on when the laser turns on, and to views.laser_off when it
+   * turns off. A card that loads while the laser is off shows no more than
+   * views.laser_off. The browser remembers the view an interaction chose,
+   * not these. A job changes nothing.
    */
   private _followPower(off: boolean): void {
     const was = this._wasOff;
     this._wasOff = off;
-    const c = this._config!;
-    if (c.collapsible === false || off === was || this._preview) return;
-    if (off && c.collapse_when_powered_off !== false && this._open) this._setOpen(false, false);
-    else if (!off && was === true && c.expand_when_powered_on !== false && !this._open) this._setOpen(true, false);
+    if (off === was || this._preview) return;
+    const { laser_on, laser_off } = viewOptions(this._config);
+    const to = off ? (was === undefined ? this._offView(this._view) : laser_off) : was ? laser_on : "none";
+    if (to !== "none" && to !== this._view) this._setView(to, false);
   }
 
-  private _setOpen(open: boolean, remember = true): void {
-    this._open = open;
-    if (this._preview) PREVIEW_OPEN.set(this._config!.entity, open);
-    try {
-      if (remember && !this._preview) window.localStorage.setItem(this._storageKey, open ? "1" : "0");
-    } catch {
-      // Storage can be unavailable (private windows); the card still works
-    }
+  private _setView(view: View, remember = true): void {
+    this._view = view;
+    if (this._preview) PREVIEW_VIEW.set(this._config!.entity, view);
+    else if (remember) this._memory!.write({ view });
     this._configureTile();
     this._areasKey = undefined;
     this._layout();
