@@ -11,7 +11,7 @@ import { changedFor, deviceOf, statusOf } from "../machine/device";
 import { lightOf, phaseOf, type Profile } from "../machine/models";
 import { colorsChanged } from "../features/base";
 import { TARGETS } from "../features/field";
-import { FEATURE_TAGS } from "../features";
+import { checkFeatures, FEATURE_TAGS } from "../features";
 import { XtoolControls, XtoolJob } from "../features/keyed";
 import { CHANNEL_PAD, FLAT, glassReflections, LOOKS, TONE, WINDOW_MARGIN, type Look } from "./looks";
 import {
@@ -137,6 +137,7 @@ export class XtoolCard extends LitElement {
 
   setConfig(config: Config): void {
     checkConfig(config);
+    checkFeatures(config.features);
     // Unless one is chosen, the laser model's style, once Home Assistant is known (see set hass)
     this._config = config;
     this._style = styleOf(config, this._hass);

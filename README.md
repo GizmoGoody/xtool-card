@@ -119,7 +119,7 @@ The card adds these options. A name with a dot is an option in a group (`style:`
 
 ### Features
 
-Add them like any tile feature, under **Features** in the editor. Only the features the laser has entities for are offered. Each has a `controls` list of the keys it shows; the editor lists the ones the laser has.
+Add them like any tile feature, under **Features** in the editor. Only the features the laser has entities for are offered. Each has a `controls` list of the keys it shows (the editor lists the ones the laser has) and, for keys, `show`: `icons`, `names` or `both`. A setting or value the card does not know gives an error that names what it can be.
 
 | Feature | Type | What it shows |
 | --- | --- | --- |

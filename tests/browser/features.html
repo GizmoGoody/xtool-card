@@ -176,6 +176,34 @@
     check("show", !optionNames.includes("show_names") && showField?.selector.select.options.map((o) => o.label).join() === "Icons,Names,Icons and names"
       && options.querySelector("ha-form").data.show === "icons", "Show: Icons (the default), Names, or Icons and names");
 
+    // Each menu's help: what it is for, then the chosen option's alone
+    changeForm(options.querySelector("ha-form"), { show: "both" });
+    const showHelp = options.querySelector("ha-form").schema.find((s) => s.name === "show").helper;
+    check("options, help", showField.helper.includes("Icons:") && !showField.helper.includes("Names:") && showHelp.includes("Icons and names:") && !showHelp.includes("Icons:"),
+      `Show explains only the choice made (${showHelp})`);
+
+    // A wrong setting is named, with what it can be
+    for (const [config, message] of [
+      [{ type: "custom:xtool-job", controls: ["stop"] }, "Unknown controls: stop. Use a list of start_pause, start, pause or cancel"],
+      [{ type: "custom:xtool-job", show: "text" }, "Unknown show: text. Use icons, names or both"],
+      [{ type: "custom:xtool-job", ask: false }, "Unknown option: ask. Use controls, show or ask_before_cancelling"],
+      [{ type: "custom:xtool-job", ask_before_cancelling: "no" }, "Unknown ask_before_cancelling: no. Use true or false"],
+      [{ type: "custom:xtool-cameras", camera_view: "stream" }, "Unknown camera_view: stream. Use auto or live"],
+      [{ type: "custom:xtool-cameras", additional_camera: { view: "stream" } }, "Unknown additional_camera.view: stream. Use auto or live"],
+      [{ type: "custom:xtool-cameras", additional_camera: "camera.garage" }, "additional_camera must be a group with entity, exposure or view"],
+    ]) {
+      const refused = [document.createElement(config.type.replace("custom:", "")), document.createElement("xtool-card")].map((el, i) => {
+        try {
+          el.setConfig(i ? { type: "custom:xtool-card", entity: "sensor.f2_status", features: [{ type: "tile" }, config] } : config);
+          return "";
+        } catch (err) {
+          return err.message;
+        }
+      });
+      const inCard = message.replace(/^(Unknown (?:option: )?)?/, (start) => `${start}features[1].`);
+      check("options, wrong", refused[0] === message && refused[1] === inCard, `the feature and the card name it (${refused.join(" | ")})`);
+    }
+
     // Lights: each light's key (latching, as every switch's key) and slider, each chosen and ordered on its own, in one row
     hass = makeHass();
     const bothLights = addFeature({ type: "custom:xtool-lights" }, { hass });
@@ -987,7 +1015,7 @@
     extraEditor.context = { entity_id: "sensor.p2_status" };
     extraEditor.setConfig({ type: "custom:xtool-cameras", additional_camera: { entity: "camera.garage" } });
     const extraForm = extraEditor.querySelector("ha-form");
-    const extraSchema = typeof extraForm.schema === "function" ? extraForm.schema(extraForm.data) : extraForm.schema;
+    const extraSchema = extraForm.schema;
     const extraSection = extraSchema.find((f) => f.name === "additional_camera");
     const extraNames = extraSchema.map((f) => f.name).join();
     const sectionField = (name) => extraSection?.schema.find((f) => f.name === name);
@@ -1006,7 +1034,7 @@
       && sectionField("exposure")?.selector.entity.domain.join() === "number,input_number",
       `All cameras offers what the additional camera has too (${extraLabels("all_cameras")} | ${extraLabels("per_camera")})`);
     check("additional camera, options", sectionField("view").selector.select.options.map((o) => o.label).join() === "Auto,Live"
-      && extraForm.data.additional_camera.view === "auto" && extraSchema.find((f) => f.name === "camera_view").helper.startsWith("For the laser's cameras"),
+      && extraForm.data.additional_camera.view === "auto" && extraSchema.find((f) => f.name === "camera_view").helper.startsWith("How the picture of the laser's cameras is shown."),
       "its Camera view: Auto or Live, Auto by default; the laser's Camera view is for the laser's cameras");
     extraForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...extraForm.data, additional_camera: { ...extraForm.data.additional_camera, exposure: "number.garage_exposure", view: "live" } } } }));
     check("additional camera, options", JSON.stringify(extraFired?.additional_camera) === '{"entity":"camera.garage","exposure":"number.garage_exposure","view":"live"}',
@@ -1019,13 +1047,6 @@
     await wait(80);
     check("additional camera, exposure", inputsOf(exposed).includes("numeric-input:slider=number.garage_exposure") && !inputsOf(exposed).includes("p2_overview_exposure"),
       `Exposure is the additional camera's exposure entity while it is shown (${inputsOf(exposed)})`);
-
-    // An old configuration's Custom crop key goes with the next save
-    extraEditor.setConfig({ type: "custom:xtool-cameras", controls: ["camera_buttons", "custom_crop", "crop"] });
-    const oldForm = extraEditor.querySelector("ha-form");
-    oldForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...oldForm.data, show: "names" } } }));
-    check("camera, old custom crop", !oldForm.data.all_cameras.includes("custom_crop") && JSON.stringify(extraFired?.controls) === JSON.stringify(["camera_buttons", "crop"]),
-      `the old Custom crop key is left out of the saved controls (${JSON.stringify(extraFired)})`);
 
     // Overlays: a key for each overlay switch chosen, of every camera
     const overlays = addFeature({ type: "custom:xtool-overlays", show: "names" }, { hass: p2Hass, entityId: "sensor.p2_status" });

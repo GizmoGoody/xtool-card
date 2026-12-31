@@ -5,6 +5,7 @@ import {
   checkGroup, checkOptions, connectionBadgeOption, domainOf, featuresStyleOption, groupOf, isGroup, minimalOptions, minimalTile, optionsOf, same,
   type Config, type HomeAssistant, type OptionGroups,
 } from "@gizmogoody/card-package";
+import { minimalFeatures } from "../features";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { deviceOf } from "../machine/device";
 import { checkOverlayStyles, ownStyles } from "../machine/overlays";
@@ -244,6 +245,7 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
   if (c.collapsible !== false) delete c.collapsible;
   if (c.collapsible === false || c.expanded_at_load !== true) delete c.expanded_at_load;
   for (const key of ["collapse_when_powered_off", "expand_when_powered_on"]) if (c.collapsible === false || c[key] !== false) delete c[key];
+  if (hass && Array.isArray(c.features)) c.features = minimalFeatures(c.features, hass, c.entity);
   const styles = ownStyles(c.overlay_styles);
   if (styles) c.overlay_styles = styles;
   else delete c.overlay_styles;

@@ -6,12 +6,14 @@
 // cards; the card asks the card helpers for one, as it does for the tile card.
 import { html, render, unsafeCSS, type CSSResultGroup, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED, TIME_FORMATS } from "../const";
-import { adopt, entityName, fire, hideFeature, select, sheetOf, type Config, type HomeAssistant } from "@gizmogoody/card-package";
+import {
+  adopt, checkGroup, entityName, fire, hideFeature, menuField, sheetOf, showField, type Config, type HomeAssistant, type OptionGroup,
+} from "@gizmogoody/card-package";
 import { controlOf, CONTROLS, type Control } from "../machine/controls";
 import { changedFor, deviceOf, phaseNow, type Camera, type Device } from "../machine/device";
 import { lookColor, lookKind, lookName, lookOf } from "../machine/overlays";
 import { CROP_ROLES } from "../machine/roles";
-import { cardOf, displayField, XtoolFeature, type FeatureForm } from "./base";
+import { cardOf, XtoolFeature, type FeatureForm } from "./base";
 import { HOLD_TIME, PENDING_TARGETS, TAP_SLOP, TARGETS } from "./field";
 import { keyOf, shows, type Item } from "./keys";
 import { ITEM_MIN, nameItem } from "./rows";
@@ -19,6 +21,13 @@ import { dimmable, inputOf, LightRow, lightPart, lightPartName, lightParts, OFF_
 import { FEATURE_CSS, LIGHT_CSS } from "./styles";
 
 const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
+/** A Camera view menu (the laser's cameras', or the additional camera's). */
+const viewField = (name: string, chosen: unknown, lead: string): Config => menuField({
+  name, label: "Camera view", choices: CAMERA_VIEWS, chosen, lead,
+  help: { auto: "Auto: snapshots that Home Assistant refreshes.", live: "Live: the camera's stream." },
+});
+// The additional camera's settings (additional_camera)
+const ADDITIONAL_GROUP: OptionGroup = { entity: { type: "text" }, exposure: { type: "text" }, view: { choices: CAMERA_VIEWS, default: "auto" } };
 
 // The Crop selector's choices that every camera with crop numbers has: the
 // camera's whole picture, and a crop of its own marked on the picture
@@ -256,90 +265,79 @@ export class XtoolCameras extends XtoolFeature {
    * The camera's form: with more than one camera, its controls in two
    * lists, as the feature shows them: All cameras (in place on a camera
    * switch) and Per camera (swapped with the camera). Saved as one list,
-   * All cameras first. Controls the feature no longer offers (the old
-   * Custom crop key) are left out, so they go with the next save.
+   * All cameras first.
    */
-  static override editor(hass: HomeAssistant, entityId?: string): FeatureForm {
+  static override editor(hass: HomeAssistant, entityId?: string, config: Config = {}): FeatureForm {
     const device = deviceOf(hass, entityId);
-    const base = super.editor(hass, entityId);
-    const known = (id: string) => XtoolCameras.controls.includes(id);
+    const base = super.editor(hass, entityId, config);
     const formOf = (c: Config) => {
       const cameras = XtoolCameras.camerasOf(device, hass, c);
       const offered = XtoolCameras.offered(device, hass, c);
       const every = (id: string) => XtoolCameras.everyCamera(device, hass, id, cameras);
       return { cameras, offered, every, split: cameras.length > 1 };
     };
-    const [controlsField] = (base.schema as Config[]).filter((f) => f.name === "controls");
+    const [controlsField] = base.schema.filter((f) => f.name === "controls");
+    const schemaOf = (c: Config): Config[] => {
+      const { cameras, offered, every, split } = formOf(c);
+      const listOf = (name: string, label: string, helper: string | undefined, keep: (id: string) => boolean) => ({
+        ...controlsField, name, label, ...(helper ? { helper } : {}),
+        selector: { select: { ...controlsField.selector.select, options: offered.filter((o) => keep(o.value)) } },
+      });
+      const controlsFields = split ? [
+        listOf("all_cameras", "All cameras", "These stay in place when you switch cameras.", every),
+        listOf("per_camera", "Per camera", "Each shows only with the camera that has it.", (id) => !every(id)),
+      ] : [listOf("controls", controlsField.label, controlsField.helper, () => true)];
+      return [
+        menuField({
+          name: "camera", label: "Camera", lead: "The camera shown first. The camera keys switch to the others.",
+          choices: cameras.map((camera) => [camera.id, entityName(hass, camera.entityId) ?? camera.label] as const), chosen: c.camera ?? cameras[0]?.id,
+        }),
+        viewField("camera_view", c.camera_view ?? "auto", "How the picture of the laser's cameras is shown."),
+        {
+          type: "expandable", name: "additional_camera", title: "Additional camera", icon: "mdi:camera-plus-outline",
+          schema: [
+            {
+              name: "entity", label: "Camera",
+              helper: "A camera from another integration, shown with the laser's cameras.",
+              selector: { entity: { domain: "camera", exclude_entities: device.cameras.map((camera) => camera.entityId) } },
+            },
+            {
+              name: "exposure", label: "Exposure",
+              helper: "The setting that Exposure changes while this camera is shown. Without one, Exposure is unavailable for it.",
+              selector: { entity: { domain: ["number", "input_number"] } },
+            },
+            viewField("view", c.additional_camera?.view ?? "auto", "How this camera's picture is shown."),
+          ],
+        },
+        ...controlsFields,
+        showField(c.show ?? "icons"),
+        {
+          name: "keep_aspect_ratio", label: "Keep camera aspect ratio",
+          helper: "On: a crop marked with Custom keeps the camera's shape, showing a little more around it. Off: it takes its own shape (from square to 21:9), so the card's height changes with the crop.",
+          selector: { boolean: {} },
+        },
+        // Off at minimum, as in xTool lights, while a camera's light has a slider to choose
+        ...(offered.some((o) => lightPart(o.value)?.part === "brightness")
+          ? base.schema.filter((f) => f.name === OFF_AT_MINIMUM.name) : []),
+        {
+          name: "show_last_updated", label: "Show the last updated time",
+          helper: "In the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
+          selector: { boolean: {} },
+        },
+        {
+          name: "full_width", label: "Full width",
+          helper: "The features sit beside the title in two columns. On: the picture stretches across both. Off: it takes one column, and the next feature sits beside it.",
+          selector: { boolean: {} },
+        },
+      ];
+    };
     return {
-      schema: (c) => {
-        const { cameras, offered, every, split } = formOf(c);
-        const listOf = (name: string, label: string, helper: string | undefined, keep: (id: string) => boolean) => ({
-          ...controlsField, name, label, ...(helper ? { helper } : {}),
-          selector: { select: { ...controlsField.selector.select, options: offered.filter((o) => keep(o.value)) } },
-        });
-        const controlsFields = split ? [
-          listOf("all_cameras", "All cameras", "These stay in place when you switch cameras.", every),
-          listOf("per_camera", "Per camera", "Each shows only with the camera that has it.", (id) => !every(id)),
-        ] : [listOf("controls", controlsField.label, controlsField.helper, () => true)];
-        return [
-          {
-            name: "camera", label: "Camera",
-            selector: { select: { mode: "dropdown", options: cameras.map((camera) => ({ value: camera.id, label: entityName(hass, camera.entityId) ?? camera.label })) } },
-          },
-          {
-            name: "camera_view", label: "Camera view",
-            helper: "For the laser's cameras. Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
-            selector: select(CAMERA_VIEWS),
-          },
-          {
-            type: "expandable", name: "additional_camera", title: "Additional camera", icon: "mdi:camera-plus-outline",
-            schema: [
-              {
-                name: "entity", label: "Camera",
-                helper: "A camera from another integration, shown with the laser's cameras.",
-                selector: { entity: { domain: "camera", exclude_entities: device.cameras.map((camera) => camera.entityId) } },
-              },
-              {
-                name: "exposure", label: "Exposure",
-                helper: "The setting that Exposure changes while this camera is shown. Without one, Exposure is unavailable for it.",
-                selector: { entity: { domain: ["number", "input_number"] } },
-              },
-              {
-                name: "view", label: "Camera view",
-                helper: "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
-                selector: select(CAMERA_VIEWS),
-              },
-            ],
-          },
-          ...controlsFields,
-          displayField(),
-          {
-            name: "keep_aspect_ratio", label: "Keep camera aspect ratio",
-            helper: "On: a crop marked with Custom keeps the camera's shape, showing a little more around it. Off: it takes its own shape (from square to 21:9), so the card's height changes with the crop.",
-            selector: { boolean: {} },
-          },
-          // Off at minimum, as in xTool lights, while a camera's light has a slider to choose
-          ...(offered.some((o) => lightPart(o.value)?.part === "brightness")
-            ? (base.schema as Config[]).filter((f) => f.name === OFF_AT_MINIMUM.name) : []),
-          {
-            name: "show_last_updated", label: "Show the last updated time",
-            helper: "In the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
-            selector: { boolean: {} },
-          },
-          {
-            name: "full_width", label: "Full width",
-            helper: "The features sit beside the title in two columns. On: the picture stretches across both. Off: it takes one column, and the next feature sits beside it.",
-            selector: { boolean: {} },
-          },
-        ];
-      },
+      schema: schemaOf(config),
       data: (c) => {
-        const { cameras, offered, every, split } = formOf(c);
+        const { cameras, every, split } = formOf(c);
         const ids = cameras.map((camera) => camera.id);
-        const values = offered.map((o) => o.value);
         const { controls: _controls, ...rest } = base.data(c);
-        const controls: string[] = Array.isArray(c.controls) ? c.controls.filter(known)
-          : (XtoolCameras.defaults ?? []).filter((id) => values.includes(id));
+        const controls: string[] = Array.isArray(c.controls) ? c.controls : XtoolCameras.defaultControls(device, hass, c);
         const data: Config = {
           camera: ids.includes(c.camera) ? c.camera : ids[0],
           additional_camera: (({ entity, exposure, view } = {}) => ({
@@ -354,17 +352,45 @@ export class XtoolCameras extends XtoolFeature {
       },
       save: (data) => {
         const { all_cameras: all, per_camera: per, ...rest } = data;
-        // The additional camera's settings go with it
-        if (!rest.additional_camera?.entity) delete rest.additional_camera;
-        else {
-          // In the form's order
-          const { entity, exposure, view } = rest.additional_camera;
-          rest.additional_camera = { entity, ...(exposure ? { exposure } : {}), view: view === "live" ? "live" : "auto" };
-        }
         if (!all && !per) return rest;
         return { ...rest, controls: [...(all ?? []), ...(per ?? [])] };
       },
     };
+  }
+
+  /** As the editor saves them: the controls every camera has first. */
+  static override defaultControls(device: Device, hass: HomeAssistant, config: Config): string[] {
+    const cameras = XtoolCameras.camerasOf(device, hass, config);
+    const every = (id: string) => XtoolCameras.everyCamera(device, hass, id, cameras);
+    const ids = super.defaultControls(device, hass, config);
+    return cameras.length > 1 ? [...ids.filter(every), ...ids.filter((id) => !every(id))] : ids;
+  }
+
+  static override settings(device?: Device, hass?: HomeAssistant): OptionGroup {
+    return {
+      ...super.settings(device, hass),
+      camera: { type: "text", ...(device ? { default: (config: Config) => XtoolCameras.camerasOf(device, hass, config)[0]?.id } : {}) },
+      camera_view: { choices: CAMERA_VIEWS, default: "auto" },
+      additional_camera: {},
+      keep_aspect_ratio: { type: "boolean", default: false },
+      show_last_updated: { type: "boolean", default: true },
+      full_width: { type: "boolean", default: true },
+    };
+  }
+
+  static override check(config: Config, path = ""): void {
+    super.check(config, path);
+    checkGroup(config.additional_camera, ADDITIONAL_GROUP, path ? `${path}.additional_camera` : "additional_camera");
+  }
+
+  /** Without a camera, the additional camera's settings do nothing: they are not saved. */
+  static override minimal(config: Config, hass: HomeAssistant, entityId?: string): Config {
+    const out = super.minimal(config, hass, entityId);
+    const { entity, exposure, view } = out.additional_camera ?? {};
+    // In the form's order
+    if (entity) out.additional_camera = { entity, ...(exposure ? { exposure } : {}), ...(view === "live" ? { view } : {}) };
+    else delete out.additional_camera;
+    return out;
   }
 
   /** Whether a camera has a control, among these cameras. */
