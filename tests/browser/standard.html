@@ -24,13 +24,13 @@
       domain: "xtool",
       config: {
         // The F2 Ultra UV with the safety key out: keys on, off and in a warning, and read-outs all show.
-        // Without Lights: its sliders are Home Assistant's own features inside it, which the checks would count too
         entity: "sensor.f2_status",
         features: [
           { type: "custom:xtool-job", views: { compact: true } },
           { type: "custom:xtool-controls" },
           { type: "custom:xtool-configuration" },
           { type: "custom:xtool-safety" },
+          { type: "custom:xtool-lights" },
           { type: "custom:xtool-focus" },
           { type: "custom:xtool-safetypro-if2-fan" },
           // Without Perspective, which is Home Assistant's own select menu
