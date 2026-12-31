@@ -13,9 +13,8 @@
 // - custom:xtool-lights         each light's icon and brightness slider
 // - custom:xtool-safetypro-if2-fan  the SafetyPro IF2 fan: off, auto and its speed
 // - custom:xtool-cameras        a camera, with keys to switch and a crop set with two taps
-import { printBadge } from "@gizmogoody/card-badge";
 import { CARD_TYPE, EDITOR_TYPE, FEATURE_EDITOR_TYPE, VERSION } from "./const";
-import { define, type HomeAssistant } from "./ha";
+import { define, printBadge, type HomeAssistant } from "@gizmogoody/card-package";
 import { XtoolCard } from "./card/card";
 import { XtoolCardEditor } from "./editor/card-editor";
 import { XtoolFeatureEditor } from "./editor/feature-editor";
@@ -48,7 +47,7 @@ if (!customElements.get(CARD_TYPE)) {
 
   printBadge({
     icon: "🔦",
-    name: "xTool Card",
+    name: "xTool card",
     version: VERSION,
     description: "Status and controls for an xTool laser.",
     repo: "xtool-card",

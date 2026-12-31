@@ -1,7 +1,7 @@
 // The card's options: their defaults, the tile card's configuration made
 // from them, and the configuration as the editor saves it.
 import { DOMAIN } from "../const";
-import { domainOf, same, type Config, type HassEntity, type HomeAssistant } from "../ha";
+import { domainOf, same, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { deviceOf } from "../machine/device";
 import { ownStyles } from "../machine/overlays";
@@ -158,20 +158,6 @@ export function innerTileConfig(config: Config, open: boolean, hass?: HomeAssist
 // editor is open: Home Assistant can make the preview card anew for a
 // change, which keeps what was shown. A new editor starts expanded.
 export const PREVIEW_OPEN = new Map<string, boolean>();
-
-/**
- * Home Assistant's states with one state object in place of the entity's,
- * without copying the others: every other entity reads through to them.
- */
-export function statesWith(states: Record<string, HassEntity>, entityId: string, stateObj: HassEntity): Record<string, HassEntity> {
-  return new Proxy(states, {
-    get: (target, key, receiver) => (key === entityId ? stateObj : Reflect.get(target, key, receiver)),
-    getOwnPropertyDescriptor: (target, key) => {
-      const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
-      return key === entityId && descriptor ? { ...descriptor, value: stateObj } : descriptor;
-    },
-  });
-}
 
 /** A laser device's Status sensor. */
 export function laserStatus(hass: HomeAssistant | undefined, device?: string): string | undefined {

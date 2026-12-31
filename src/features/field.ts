@@ -1,5 +1,5 @@
 // A field in a feature's row: numbers to type in, and to press and slide on.
-import type { HassEntity } from "../ha";
+import type { HassEntity } from "@gizmogoody/card-package";
 import type { Control } from "../machine/controls";
 import { decimalsOf, fieldName, type Item, type KeyHost } from "./keys";
 import { ITEM_MIN, nameItem } from "./rows";

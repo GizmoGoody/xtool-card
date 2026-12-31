@@ -1,7 +1,7 @@
 // The overlays the card can draw over a camera's picture, and their styles
 // in the card's options.
 import { ENABLED, cssColor, STATE_COLORS } from "../const";
-import { entityName, type Config, type HassEntity, type HomeAssistant } from "../ha";
+import { entityName, type Config, type HassEntity, type HomeAssistant } from "@gizmogoody/card-package";
 import type { Control } from "./controls";
 import { deviceOf, type Camera } from "./device";
 import { OVERLAY_PREFIX } from "./roles";

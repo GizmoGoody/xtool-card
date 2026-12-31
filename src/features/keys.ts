@@ -1,5 +1,6 @@
 // How each kind of control becomes a key (or a field's item) in a feature's row.
-import { domainOf, entityName, fire, isOn, performAction, type Config, type HomeAssistant } from "../ha";
+import { domainOf, entityName, fire, type Config, type HomeAssistant } from "@gizmogoody/card-package";
+import { isOn, performAction } from "../ha";
 import { blocked, categoryOf, valueOf, type Control, type Moment } from "../machine/controls";
 import type { Device } from "../machine/device";
 

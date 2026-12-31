@@ -5,7 +5,7 @@
 // hiding the features with a tap.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
-import { adopt, findAllDeep, findDeep, sameValues, sheetOf, StatesProvider, type Config, type HassEntity, type HomeAssistant } from "../ha";
+import { adopt, boxIn, featurePlaces, featureRadius, findAllDeep, findDeep, sameValues, sheetOf, StatesProvider, statesWith, type Config, type HassEntity, type HomeAssistant } from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
 import { lightOf, phaseOf, type Profile } from "../machine/models";
@@ -13,11 +13,10 @@ import { colorsChanged } from "../features/base";
 import { TARGETS } from "../features/field";
 import { FEATURE_TAGS } from "../features";
 import { XtoolControls, XtoolJob } from "../features/keyed";
-import { featurePlaces, featureRadius } from "./layout";
 import { CHANNEL_PAD, DEFAULT_FEATURES_STYLE, DEFAULT_PATTERN, FEATURES_STYLES, FLAT, glassReflections, LOOKS, STYLES, TONE, WINDOW_MARGIN, type Look } from "./looks";
 import {
   BADGE_RING, BAR_DIRECTION, DEFAULT_FEATURES_POSITION, defaultStatusBadges, EDGES, innerTileConfig, minimal, PART_ATTRIBUTES, PREVIEW_OPEN,
-  PROGRESS_DEFAULTS, progressOptions, sensorAttributes, statesWith, styleOf, tileConfig, TRACK, xtoolStatusSensors,
+  PROGRESS_DEFAULTS, progressOptions, sensorAttributes, styleOf, tileConfig, TRACK, xtoolStatusSensors,
 } from "./options";
 import { reducedMotion, statePicture } from "./picture";
 import { cardStyles, HA_CONTROL_SHEET, LIGHT_SHEET } from "./styles";
@@ -785,16 +784,6 @@ export class XtoolCard extends LitElement {
     if (!adopt(root, this._windowSheet)) console.warn("xTool card: could not style the title on the window");
   }
 
-  /** A box in the card's own pixels (the card can be scaled in the editor). */
-  private _box(el: Element): { x: number; y: number; w: number; h: number } | null {
-    const frame = this._frame!;
-    const origin = frame.getBoundingClientRect();
-    const scale = origin.width / frame.offsetWidth || 1;
-    const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) return null;
-    return { x: (r.left - origin.left) / scale, y: (r.top - origin.top) / scale, w: r.width / scale, h: r.height / scale };
-  }
-
   /**
    * The tile card's title row: its height when nothing stretches it (its
    * minimum, one row), and the middle of its icon, in the card's own pixels.
@@ -803,7 +792,7 @@ export class XtoolCard extends LitElement {
     const root = this._tile?.shadowRoot;
     const content = root && findDeep(root, "ha-tile-container")?.shadowRoot?.querySelector(".content");
     const icon = root && findDeep(root, "ha-tile-icon");
-    const box = icon && this._box(icon);
+    const box = icon && boxIn(this._frame!, icon);
     const height = content ? parseFloat(getComputedStyle(content).minHeight) : NaN;
     if (!box || !Number.isFinite(height) || !height) return null;
     return { height, middle: box.y + box.h / 2 };
@@ -868,7 +857,7 @@ export class XtoolCard extends LitElement {
       for (const key of keys.length ? keys : [element]) {
         // A Home Assistant feature inside one of this card's: its own control
         const el = key?.classList?.contains("slide") ? haControlOf(key) : key;
-        const b = el && this._box(el);
+        const b = el && boxIn(this._frame!, el);
         if (!b) continue;
         // A tile icon is round; every other control has the features' corners
         areas.push({ ...b, radius: el.localName === "ha-tile-icon" ? b.h / 2 : featureRadius(el, b.h) });

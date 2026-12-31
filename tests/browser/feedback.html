@@ -34,7 +34,7 @@
   runChecks(async () => {
     // B-1: the console badge is GizmoGoody's, with the Discussions link
     const badge = consoleLines.join("\n");
-    check("B-1", badge.includes("🔦 xTool Card") && badge.includes("by GizmoGoody"), "the console badge: 🔦 xTool Card, by GizmoGoody");
+    check("B-1", badge.includes("🔦 xTool card") && badge.includes("by GizmoGoody"), "the console badge: 🔦 xTool card, by GizmoGoody");
     check("B-1", badge.includes("https://github.com/GizmoGoody/xtool-card/discussions") && !badge.includes("/issues"),
       "its last link is the repository's Discussions, where feedback goes");
 

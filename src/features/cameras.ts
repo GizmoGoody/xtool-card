@@ -6,7 +6,7 @@
 // cards; the card asks the card helpers for one, as it does for the tile card.
 import { html, render, unsafeCSS, type CSSResultGroup, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED, TIME_FORMATS } from "../const";
-import { adopt, entityName, fire, select, sheetOf, type Config, type HomeAssistant } from "../ha";
+import { adopt, entityName, fire, hideFeature, select, sheetOf, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { controlOf, CONTROLS, type Control } from "../machine/controls";
 import { changedFor, deviceOf, phaseNow, type Camera, type Device } from "../machine/device";
 import { lookColor, lookKind, lookName, lookOf } from "../machine/overlays";
@@ -569,7 +569,7 @@ export class XtoolCameras extends XtoolFeature {
   protected override render(): TemplateResult {
     const buttons = this._buttons();
     const colors = this._prepare(buttons);
-    this._showNothing(this._device.cameras.length === 0);
+    hideFeature(this, this._device.cameras.length === 0);
     // The keys, kept to be shown with the inputs in the order chosen (see _layout)
     const key = JSON.stringify([buttons.map(({ action, entities, ...b }) => (b.field ? { field: b.field } : b)), colors, this._display()]);
     if (key !== this._keysKey) {

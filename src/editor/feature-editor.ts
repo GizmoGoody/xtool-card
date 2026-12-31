@@ -2,7 +2,7 @@
 // editor). Home Assistant reads the form as soon as it hands the editor its
 // configuration, so the form is drawn at once, in the element itself.
 import { html, nothing, render } from "lit";
-import { fire, same, type Config, type FeatureContext, type HomeAssistant } from "../ha";
+import { fire, same, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
 import { FEATURES } from "../features";
 
 const label = (s: Config) => s.label ?? s.name;

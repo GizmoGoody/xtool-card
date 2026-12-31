@@ -44,7 +44,7 @@ They also find a few parts by their class names. The rewrite keeps these names s
 | K-5 | A card whose laser has no style option set takes the laser model's style. A new card from the picker has the Job and Controls features, or Controls alone on a laser without a Start key. | card.html "defaults", editor.html "new card" |
 | K-6 | The card counts as the tile card's rows in a sections grid, with auto rows and the tile card's columns. The camera counts as five rows. | card.html "grid" |
 | K-7 | An unknown style is refused with a message. | editor.html "card" |
-| B-1 | The console badge is GizmoGoody's card-badge: 🔦 xTool Card, by GizmoGoody, with the Discussions link. | feedback.html B-1 |
+| B-1 | The console badge is the shared package's: 🔦 xTool card, by GizmoGoody, with the Discussions link. | feedback.html B-1 |
 | N-1 | The card is xTool in the card picker. Feature types are one word, as in their names; the camera feature is Cameras (`custom:xtool-cameras`). Features are named "xTool" and their name. | feedback.html N-1, features.html "lights", "position" |
 
 ## Collapsing

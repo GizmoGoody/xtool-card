@@ -3,7 +3,7 @@ import { html, LitElement, nothing, render, unsafeCSS, type CSSResultGroup, type
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { CARD_TYPE, cssColor, ENABLED, FEATURE_EDITOR_TYPE } from "../const";
-import { entityName, select, type Config, type FeatureContext, type HomeAssistant } from "../ha";
+import { entityName, hideFeature, select, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
 import { categoryOf, controlOf, CONTROLS, present, resolved, type Control, type Moment } from "../machine/controls";
 import { accessControlOn, changedFor, deviceOf, phaseNow, type Device } from "../machine/device";
 import { FieldGroup } from "./field";
@@ -319,18 +319,6 @@ export class XtoolElement extends LitElement {
     return !!stateObj && stateObj.state !== "unavailable";
   }
 
-  /**
-   * A feature with nothing to show shows nothing at all: neither itself nor
-   * its place among the card's features (Home Assistant's feature element
-   * around it, which would keep the gap between features).
-   */
-  protected _showNothing(empty: boolean): void {
-    const display = empty ? "none" : "";
-    if (this.style.display !== display) this.style.display = display;
-    const host = (this.getRootNode() as ShadowRoot)?.host as HTMLElement | undefined;
-    if (host?.localName === "hui-card-feature" && host.style.display !== display) host.style.display = display;
-  }
-
   // Rows fitted to their width (see fitRow)
   protected _fitter = new RowFitter();
 }
@@ -398,7 +386,7 @@ export class XtoolFeature extends XtoolElement {
     const colors = this._prepare(buttons);
     // Nothing: no control chosen that the device has, or the feature does
     // not apply to the device as it is now
-    this._showNothing(this._empty(buttons));
+    hideFeature(this, this._empty(buttons));
     const fields = buttons.some((b) => b.field);
     for (const b of buttons) if (b.field) this._group(b.field).update(b);
     return html`<div class="row ${fields ? "flow" : ""}" role="group" aria-label=${this._type.label}>${repeat(buttons, (b) => b.key,
@@ -409,7 +397,7 @@ export class XtoolFeature extends XtoolElement {
     this._fitter.fit(this.renderRoot.querySelectorAll<HTMLElement>(".row"));
   }
 
-  /** Whether the feature has nothing to show (see _showNothing). */
+  /** Whether the feature has nothing to show (see hideFeature). */
   protected _empty(buttons: Item[]): boolean {
     return buttons.length === 0 || !!this._type.hidden?.(this._moment());
   }

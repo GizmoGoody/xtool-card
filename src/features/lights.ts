@@ -1,7 +1,7 @@
 // The lights: each light's key (pressed while it is on, as every switch's
 // key) and its slider are two choices, in one row, in the order chosen.
 import { html, unsafeCSS, type CSSResultGroup, type TemplateResult } from "lit";
-import { entityName, type HomeAssistant } from "../ha";
+import { entityName, hideFeature, type HomeAssistant } from "@gizmogoody/card-package";
 import { controlOf, type Control } from "../machine/controls";
 import type { Device } from "../machine/device";
 import { XtoolFeature } from "./base";
@@ -73,7 +73,7 @@ export class XtoolLights extends XtoolFeature {
       })
       // A light without a brightness has no slider
       .filter((el): el is HTMLElement => !!el && !el.hidden);
-    this._showNothing(items.length === 0);
+    hideFeature(this, items.length === 0);
     showSlides(box, items);
     this._fitter.fit([box]);
   }
