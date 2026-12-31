@@ -1,7 +1,7 @@
 // The laser, its connected devices and their entities, found once for each
 // version of Home Assistant's entity and device registries.
 import { DOMAIN } from "../const";
-import { domainOf, type DeviceEntry, type EntityEntry, type HomeAssistant } from "../ha";
+import { domainOf, type DeviceEntry, type EntityEntry, type HomeAssistant } from "@gizmogoody/card-package";
 import { phaseOf, profileOf, type Profile } from "./models";
 import { CAMERAS, OVERLAY_ORDER, OVERLAY_PREFIX, ROLES, type RoleSpec } from "./roles";
 

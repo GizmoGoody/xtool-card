@@ -1,7 +1,7 @@
 // The features made of a row of keys: the job, the laser's parts and
 // settings, safety, the overlays, the position, the IF2 fan and focus.
 import { STATE_COLORS } from "../const";
-import type { Config, HomeAssistant } from "../ha";
+import type { Config, HomeAssistant } from "@gizmogoody/card-package";
 import type { Moment } from "../machine/controls";
 import { deviceOf, type Device } from "../machine/device";
 import { overlayControl } from "../machine/overlays";

@@ -1,7 +1,7 @@
 // Home Assistant's own features inside this card's (sliders and selects),
 // and the lights: each light's key and its slider.
 import { DAYLIGHT } from "../const";
-import { entityName, type Config, type HomeAssistant } from "../ha";
+import { entityName, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { CONTROLS, type Control } from "../machine/controls";
 import { keyOf, KINDS, type Item, type KeyHost } from "./keys";
 import { ITEM_MIN, nameItem } from "./rows";

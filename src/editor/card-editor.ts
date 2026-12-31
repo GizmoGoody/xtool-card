@@ -3,7 +3,7 @@
 // own options under xTool.
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
-import { fire, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
+import { fire, select, StatesProvider, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { INTEGRATION, LOOK_OPTIONS, lookOf, overlayLooks, overlayStylesField, ownStyles } from "../machine/overlays";
 import { DEFAULT_FEATURES_STYLE, FEATURES_STYLES, STYLES, TONE } from "../card/looks";
 import {

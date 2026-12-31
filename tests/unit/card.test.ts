@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatDuration } from "../../src/const";
-import { featurePlaces } from "../../src/card/layout";
+import { featurePlaces } from "@gizmogoody/card-package";
 import { phaseOf } from "../../src/machine/models";
 
 const small = { tall: false, full: false, height: 42 };

@@ -1,6 +1,6 @@
 // Every control a feature can show, and how each works.
 import { DAYLIGHT } from "../const";
-import { domainOf, type Config, type HomeAssistant } from "../ha";
+import { domainOf, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import type { Device } from "./device";
 import type { Profile } from "./models";
 
