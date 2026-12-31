@@ -7,20 +7,11 @@
   figure { margin: 0; } figcaption { margin-bottom: 4px; color: #aaa; }
   pre { white-space: pre-wrap; }
 </style>
-<script>
-  // What the card prints to the console when it loads (its badge)
-  window.consoleLines = [];
-  for (const name of ["info", "log", "groupCollapsed", "group"]) {
-    const original = console[name].bind(console);
-    console[name] = (...args) => {
-      window.consoleLines.push(args.map(String).join(" "));
-      original(...args);
-    };
-  }
-</script>
-<script src="stand-ins.js"></script>
-<script src="load.js"></script>
-<script src="checks.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/stand-ins.js"></script>
+<script src="devices.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/load.js" data-card="xtool-card"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/checks.js"></script>
+<script src="helpers.js"></script>
 <div id="cards"></div>
 <pre id="report" data-result="running">running</pre>
 <script>

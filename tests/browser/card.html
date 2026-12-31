@@ -7,12 +7,16 @@
   figure { margin: 0; } figcaption { margin-bottom: 4px; color: #aaa; }
   pre { white-space: pre-wrap; }
 </style>
-<script src="stand-ins.js"></script>
-<script src="load.js"></script>
-<script src="checks.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/stand-ins.js"></script>
+<script src="devices.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/load.js" data-card="xtool-card"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/checks.js"></script>
+<script src="helpers.js"></script>
 <div id="cards"></div>
 <pre id="report" data-result="running">running</pre>
 <script>
+  // Everything in here: the card loads as a module, after this script
+  runChecks(async () => {
   const f2 = (status, more = {}) => makeHass({ "sensor.f2_status": status, ...more });
   const p2 = (status, more = {}) => makeHass({ "sensor.p2_status": status, ...more });
   const jobFeatures = { features_position: "bottom", features: [{ type: "custom:xtool-job" }, { type: "custom:xtool-controls" }] };
@@ -210,7 +214,6 @@
     return { n, count: pts.length };
   }
 
-  runChecks(async () => {
     await wait(300);
     // Pictures
     const svg = Object.fromEntries(Object.entries(pictures).map(([k, card]) => [k, pictureOf(card)]));

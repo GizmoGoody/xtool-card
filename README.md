@@ -171,7 +171,7 @@ npm test             # unit tests (tests/unit)
 npm run test:browser # browser tests (tests/browser), on the built card
 ```
 
-The browser tests load the card in a headless browser, with stand-ins for the parts of Home Assistant's frontend it uses (an F2 Ultra UV and a P2). They need Python and Chrome, Chromium or Edge; set `CHROME` to the browser's path when it is not found. `python tests/browser/run.py reference/prototype.js` runs them on the last single-file card. [tests/SPEC.md](tests/SPEC.md) lists the behaviors they check.
+The browser tests load the card in a headless browser, with the shared package's stand-ins for the parts of Home Assistant's frontend it uses, and an F2 Ultra UV and a P2. They need Python and Chrome, Chromium or Edge; set `CHROME` to the browser's path when it is not found. [tests/SPEC.md](tests/SPEC.md) lists the behaviors they check.
 
 GitHub Actions runs every check on each push. Pushing a tag, `v` and the version in `package.json` (such as `v0.1.0-alpha.12`), publishes an alpha pre-release.
 
