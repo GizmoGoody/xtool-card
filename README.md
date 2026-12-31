@@ -14,8 +14,8 @@ The card needs the [xTool integration](https://github.com/thecodingdad/ha-xtool)
 
 | F2 Ultra UV | P2 |
 | --- | --- |
-| ![F2 Ultra UV, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-collapsed.png) | ![P2, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-collapsed.png) |
-| ![F2 Ultra UV, expanded, with its camera](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-expanded.png) | ![P2, expanded, with its camera and overlays](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-expanded.png) |
+| ![F2 Ultra UV, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-collapsed.png) | ![P2, processing, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-collapsed.png) |
+| ![F2 Ultra UV, expanded](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-expanded.png) | ![P2, processing, expanded](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-expanded.png) |
 
 > [!WARNING]
 > **Alpha developmental software. Use with caution.** This card can expose controls for xTool machines. Check every control and entity on your machine before relying on it, and keep the manufacturer's safety procedures in place.
@@ -50,7 +50,7 @@ The card is published only as pre-releases, so turn on pre-releases for it befor
    1. Go to **Settings** → **Devices & services** → **Marketplace**, and open the **xTool card** device.
    2. The **Pre-release** switch is disabled at first. Under **Controls**, select **+1 entity not shown**, select **Pre-release**, select the gear icon, turn on **Enabled**, and select **Update**.
    3. Wait about 30 seconds for Home Assistant to enable it, then turn the **Pre-release** switch on.
-4. Go back to **Settings** → **Marketplace**, open **xTool card**, and select **Install**. Check that the version is the latest pre-release (for example 0.1.0-alpha.3), then select **Install** again in the dialog.
+4. Go back to **Settings** → **Marketplace**, open **xTool card**, and select **Install**. Check that the version is the latest pre-release (for example 0.1.0-alpha.12), then select **Install** again in the dialog.
 5. Reload the browser page (in the Companion app, pull down to refresh).
 
 The Marketplace adds the card to **Settings** → **Dashboards** → **Resources** for you. To add the card, edit a dashboard, select **Add card**, and search for **xTool**.
@@ -81,7 +81,7 @@ Every tile card option works as it does on a tile card. The card changes the def
 | Tile card option | Default on this card |
 | --- | --- |
 | `name` | The laser's device name (`type: device`) |
-| `features_position` | `inline`: the features sit beside the title |
+| `features_position` | `inline`: the features sit below the title in two columns, and the first can sit beside it (`features_options.title_row`) |
 | `state_content` | The state, the engraving lens (on a laser that has one) and the time the job has run |
 | `show_entity_picture` | Always on: the state picture is shown in place of the icon |
 
@@ -144,7 +144,7 @@ double_tap_action:
 
 ### Features
 
-Add them like any tile feature, under **Features** in the editor. Only the features the laser has entities for are offered. Each has a `controls` list of the keys it shows (the editor lists the ones the laser has) and, for keys, `show`: `icons`, `names` or `both`. A setting or value the card does not know gives an error that names what it can be.
+Add them like any tile feature, under **Features** in the editor. Only the features the laser has entities for are offered.
 
 | Feature | Type | What it shows |
 | --- | --- | --- |
@@ -153,11 +153,39 @@ Add them like any tile feature, under **Features** in the editor. Only the featu
 | Configuration | `custom:xtool-configuration` | The same keys for the laser's configuration entities. |
 | Safety | `custom:xtool-safety` | Flame alarm, the stop when opened or moved checks, safety key, lid, baseplate and access control. |
 | Lights | `custom:xtool-lights` | The fill lights with their brightness. |
-| Cameras | `custom:xtool-cameras` | The camera picture with its controls: camera switch, Crop, perspective, fill lights and more. Crop lists the camera's crop choices and Custom. Choose Custom to bring back the custom crop, or choose it again to mark a new one: the picture shows uncropped, and two taps at opposite corners apply the crop. Options: `camera`, `camera_view` (`auto` or `live`, for the laser's cameras), `additional_camera` (a camera from another integration, shown with the laser's cameras; the card crops its picture: `entity`, `exposure`, the number Exposure changes while it is shown, and `view`, `auto` or `live`), `keep_aspect_ratio` (`false`: a custom crop takes its own shape, from square to 21:9), `show_last_updated` (`true`) and `full_width` (`true`). |
+| Cameras | `custom:xtool-cameras` | The camera picture with its controls: camera switch, Crop, perspective, fill lights and more. |
 | Overlays | `custom:xtool-overlays` | The camera overlay switches. |
 | Position | `custom:xtool-position` | The laser head position, Move laser and Home laser. |
 | Focus | `custom:xtool-focus` | Autofocus and the focus height. |
 | SafetyPro IF2 fan | `custom:xtool-safetypro-if2-fan` | Off, Auto and the fan speed. |
+
+Every feature has these options, except that Lights has no `show`:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `controls` | The ones the laser has | The controls it shows, in this order. The editor lists the ones the laser has. |
+| `show` | `icons` | What its keys show: `icons`, `names` or `both`. |
+| `views.compact` | `false` | **Show in the compact view**: the feature also shows in the compact view. |
+
+Some have options of their own:
+
+| Feature | Option | Default | Description |
+| --- | --- | --- | --- |
+| Job | `ask_before_cancelling` | `true` | Asks before the job is cancelled. |
+| Controls | `animate_fan` | `true` | A fan's icon turns while the fan runs. |
+| Safety | `disabled_color` | `error` | The color of a check that is off, and of a safety key, lid or baseplate that is not safe. |
+| Lights, Cameras | `off_at_minimum` | `false` | `true`: moving a light's slider to its minimum turns the light off. |
+| Cameras | `camera` | The laser's first camera | The camera shown first. |
+| Cameras | `camera_view` | `auto` | How the picture of the laser's cameras is shown: `auto` or `live`. |
+| Cameras | `additional_camera` | None | A camera from another integration, shown with the laser's cameras: `entity`, `exposure` (the number Exposure changes while it is shown) and `view` (`auto` or `live`). The card crops its picture. |
+| Cameras | `keep_aspect_ratio` | `false` | `true`: a custom crop keeps the camera's shape. `false`: it takes its own shape, from square to 21:9. |
+| Cameras | `show_last_updated` | `true` | When the picture was updated, along its bottom. |
+| Cameras | `full_width` | `true` | The picture stretches across both columns. |
+| SafetyPro IF2 fan | `choices` | All | For the first SafetyPro IF2: the gears shown, in this order. |
+
+A setting or value the card does not know gives an error that names what it can be.
+
+**Crop** lists the camera's crop choices and Custom. Choose Custom to bring back the custom crop, or choose it again to mark a new one: the picture shows uncropped, and two taps at opposite corners apply the crop.
 
 ## The xTool integration
 
@@ -174,7 +202,7 @@ Install the [xTool integration](https://github.com/thecodingdad/ha-xtool) from t
   ```yaml
   lovelace:
     resources:
-      - url: /hacsfiles/xtool-card/xtool-card.js
+      - url: /local/community/xtool-card/xtool-card.js
         type: module
   ```
 
