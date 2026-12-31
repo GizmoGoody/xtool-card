@@ -58,6 +58,7 @@ export const FEATURE_CSS = `
   .field.readout:focus-visible { outline: 2px solid var(--c, ${ENABLED}); outline-offset: 2px; }
   .slide { --feature-color: ${ENABLED}; }
   .field.readout ha-state-icon { flex: none; --mdc-icon-size: 22px; }
+  .field.readout[data-filled]:not(.disabled) { color: var(--key-text, #fff); }
   .field.readout[data-filled]:not(.disabled)::before { background: var(--key-fill, var(--c, ${ENABLED})); opacity: 1; }
   .row .field.readout { flex: 1 1 0; min-width: ${ITEM_MIN.key}px; }
   /* A field to press and drag on: the page does not scroll under it */
@@ -73,8 +74,9 @@ export const FEATURE_CSS = `
   /* A switch that is off: Home Assistant's off color, not its own */
   .key[aria-pressed="false"]:not([data-filled])::before { background: var(--disabled-color, #bdbdbd); }
   .key:hover::before { opacity: .35; }
-  /* On, or a safety check that is off: filled in its color, adjusted where
-     the text needs it (see fillKeys). The text stays as the other keys' */
+  /* On, or a safety check that is off: filled in its color, with white icons
+     and text, or dark ones on a light color (see the package's fillKeys) */
+  .key[aria-pressed="true"], .key[data-filled] { color: var(--key-text, #fff); }
   .key[aria-pressed="true"]::before, .key[data-filled]::before { background: var(--key-fill, var(--c, ${ENABLED})); opacity: 1; }
   .key:focus-visible { outline: 2px solid var(--c, ${ENABLED}); outline-offset: 2px; }
   /* Unavailable or unknown (or not usable now): as Home Assistant's own

@@ -747,20 +747,26 @@
       "without a camera and with the defaults, Home Assistant's grid is left as it is");
     check("grid", camera.getCardSize() === 7, `the camera counts as five rows (${camera.getCardSize()})`);
 
-    // In each feature, one color for icons and text, on or off, which reads on every filled key
+    // In each feature, one color for the icons and text of the keys that are not filled; white on a filled key, or dark on a light color
     const inked = [];
     for (const [name, card] of [["F2 Ultra UV", layouts.f2Max], ["P2", layouts.p2Max], ["no style", layouts.f2Plain]]) {
       for (const feature of deep(card, "xtool-job, xtool-controls, xtool-configuration, xtool-safety, xtool-lights, xtool-overlays")) {
         const keys = [...feature.shadowRoot.querySelectorAll(".key:not(:disabled), .field.readout:not(.disabled)")].filter((key) => key.offsetWidth);
-        const inks = new Set(keys.flatMap((key) => [key, ...key.querySelectorAll("ha-state-icon, ha-icon, span")]).map((el) => getComputedStyle(el).color));
+        const inksOf = (list) => new Set(list.flatMap((key) => [key, ...key.querySelectorAll("ha-state-icon, ha-icon, span")]).map((el) => getComputedStyle(el).color));
         const filled = keys.filter((key) => key.matches('[aria-pressed="true"], [data-filled]'));
-        const low = filled.map((key) => contrast(getComputedStyle(key).color, getComputedStyle(key, "::before").backgroundColor)).filter((ratio) => !(ratio >= 4.45));
-        inked.push({ where: `${name} ${feature.localName}`, colors: inks.size, filled: filled.length, low });
+        const wrong = filled.map((key) => {
+          const [ink, ...others] = inksOf([key]), fill = getComputedStyle(key, "::before").backgroundColor;
+          // A fill light that is on is pale: dark on its exact color. Every other fill here carries white
+          const pale = key.dataset.key?.startsWith("fill_light");
+          const right = !others.length && ink === (pale ? "rgb(20, 20, 20)" : "rgb(255, 255, 255)") && contrast(ink, fill) >= 4.5 && !(pale && key.style.getPropertyValue("--key-fill"));
+          return right ? "" : `${key.dataset.key}: ${[ink, ...others]} on ${fill}`;
+        }).filter(Boolean);
+        inked.push({ where: `${name} ${feature.localName}`, colors: inksOf(keys.filter((key) => !filled.includes(key))).size, filled: filled.length, wrong });
       }
     }
-    const badInk = inked.filter(({ colors, low }) => colors > 1 || low.length);
+    const badInk = inked.filter(({ colors, wrong }) => colors > 1 || wrong.length);
     check("key colors", inked.reduce((sum, { filled }) => sum + filled, 0) > 4 && !badInk.length,
-      `one color for icons and text in each feature, readable on every filled key (${badInk.length ? JSON.stringify(badInk) : `${inked.length} features`})`);
+      `one color for the keys that are not filled in each feature; white on a filled key, or dark on a pale one, at 4.5:1 or better (${badInk.length ? JSON.stringify(badInk) : `${inked.length} features`})`);
 
     // One channel for each Home Assistant control inside the card's features
     const channels = [...haInside.shadowRoot.querySelectorAll(".area.console")];

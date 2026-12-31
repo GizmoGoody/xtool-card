@@ -613,7 +613,7 @@ export class XtoolCard extends LitElement {
     this._fillKeys();
   }
 
-  /** The features' filled keys again, for the text color the style or the theme gives them now. */
+  /** The features' filled keys again, for the colors the style or the theme gives them now. */
   private _fillKeys(): void {
     for (const el of findAllDeep(this._tile?.shadowRoot, FEATURE_TAGS.join(", "))) (el as Partial<XtoolFeature>).fillKeys?.();
   }
