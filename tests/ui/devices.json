@@ -1,0 +1,858 @@
+{
+  "integration": "xtool",
+  "devices": [
+    {
+      "name": "F2 Ultra UV",
+      "identifier": "dev_f2",
+      "model": "xTool F2 Ultra UV",
+      "entities": {
+        "sensor.f2_status": {
+          "state": "idle",
+          "key": "status",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Status",
+            "device_class": "enum"
+          }
+        },
+        "button.f2_pause": {
+          "state": "unknown",
+          "key": "pause_job",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Pause"
+          }
+        },
+        "button.f2_resume": {
+          "state": "unknown",
+          "key": "resume_job",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Resume job"
+          }
+        },
+        "button.f2_cancel": {
+          "state": "unknown",
+          "key": "cancel_job",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Cancel"
+          }
+        },
+        "switch.f2_power": {
+          "state": "on",
+          "key": "power_switch",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Power"
+          }
+        },
+        "switch.f2_exhaust": {
+          "state": "on",
+          "key": "smoking_fan",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Exhaust fan"
+          }
+        },
+        "binary_sensor.f2_exhaust_running": {
+          "state": "on",
+          "key": "smoking_fan_running",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV smoking_fan_running"
+          }
+        },
+        "light.f2_fill_front": {
+          "state": "on",
+          "key": "fill_light_front",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Fill light (front)",
+            "supported_color_modes": [
+              "brightness"
+            ],
+            "brightness": 128,
+            "icon": "mdi:page-layout-footer"
+          }
+        },
+        "light.f2_fill_back": {
+          "state": "off",
+          "key": "fill_light_back",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Fill light (back)",
+            "supported_color_modes": [
+              "brightness"
+            ],
+            "icon": "mdi:page-layout-header"
+          }
+        },
+        "switch.f2_red_dot": {
+          "state": "off",
+          "key": "ir_led",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Red dot"
+          }
+        },
+        "switch.f2_flame": {
+          "state": "on",
+          "key": "flame_alarm_v2",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Flame alarm"
+          }
+        },
+        "switch.f2_gap": {
+          "state": "on",
+          "key": "gap_check",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Stops when enclosure opened"
+          }
+        },
+        "switch.f2_moved": {
+          "state": "on",
+          "key": "stops_when_moved",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Stops when moved"
+          }
+        },
+        "switch.f2_access_control": {
+          "state": "off",
+          "key": "md_mode",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Access control"
+          }
+        },
+        "switch.f2_beep": {
+          "state": "on",
+          "key": "beep_enable",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Buzzer reminders"
+          }
+        },
+        "switch.f2_sleep": {
+          "state": "off",
+          "key": "device_sleep",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Device sleep"
+          }
+        },
+        "binary_sensor.f2_alarm": {
+          "state": "off",
+          "key": "alarm",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV alarm"
+          }
+        },
+        "binary_sensor.f2_safety_key": {
+          "state": "on",
+          "key": "machine_lock",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Safety key"
+          }
+        },
+        "sensor.f2_task_time": {
+          "state": "1132",
+          "key": "task_time",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV task_time"
+          }
+        },
+        "update.f2_firmware": {
+          "state": "off",
+          "key": "firmware",
+          "category": "diagnostic",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Firmware",
+            "installed_version": "40.130.023.00.ht5"
+          }
+        },
+        "sensor.f2_wifi_signal": {
+          "state": "-52",
+          "key": "wifi_signal",
+          "category": "diagnostic",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV wifi_signal",
+            "unit_of_measurement": "dBm"
+          }
+        },
+        "sensor.f2_ip_address": {
+          "state": "192.168.0.10",
+          "key": "ip_address",
+          "category": "diagnostic",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV ip_address"
+          }
+        },
+        "number.f2_focus_height": {
+          "state": "36.1",
+          "key": "focus_height",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Focus height",
+            "min": 0,
+            "max": 150,
+            "step": 0.1,
+            "unit_of_measurement": "mm",
+            "mode": "box"
+          }
+        },
+        "button.f2_autofocus": {
+          "state": "unknown",
+          "key": "autofocus",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Autofocus"
+          }
+        },
+        "sensor.f2_engraving_lens": {
+          "state": "big",
+          "key": "engraving_lens",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV engraving_lens",
+            "device_class": "enum",
+            "options": [
+              "none",
+              "small",
+              "big"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "F2 Ultra UV Main camera",
+      "identifier": "dev_f2_main",
+      "model": "xTool F2 Ultra UV Main camera",
+      "via": "dev_f2",
+      "entities": {
+        "camera.f2_main": {
+          "state": "idle",
+          "key": "camera_main",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Main camera Main camera"
+          }
+        },
+        "number.f2_main_crop_width": {
+          "state": "200",
+          "key": "crop_width",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Main camera Crop width",
+            "min": 0,
+            "max": 460,
+            "step": 1,
+            "unit_of_measurement": "mm",
+            "icon": "mdi:arrow-expand-horizontal"
+          }
+        },
+        "number.f2_main_crop_height": {
+          "state": "200",
+          "key": "crop_height",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Main camera Crop height",
+            "min": 0,
+            "max": 460,
+            "step": 1,
+            "unit_of_measurement": "mm",
+            "icon": "mdi:arrow-expand-vertical"
+          }
+        },
+        "number.f2_main_crop_center_x": {
+          "state": "0",
+          "key": "crop_center_x",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Main camera Crop center X",
+            "min": -200,
+            "max": 200,
+            "step": 1,
+            "unit_of_measurement": "mm",
+            "icon": "mdi:arrow-left-right"
+          }
+        },
+        "number.f2_main_crop_center_y": {
+          "state": "0",
+          "key": "crop_center_y",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Main camera Crop center Y",
+            "min": -200,
+            "max": 200,
+            "step": 1,
+            "unit_of_measurement": "mm",
+            "icon": "mdi:arrow-up-down"
+          }
+        }
+      }
+    },
+    {
+      "name": "F2 Ultra UV Deep camera",
+      "identifier": "dev_f2_deep",
+      "model": "xTool F2 Ultra UV Deep camera",
+      "via": "dev_f2",
+      "entities": {
+        "camera.f2_deep": {
+          "state": "idle",
+          "key": "camera_deep",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Deep camera Deep camera"
+          }
+        },
+        "select.f2_deep_perspective": {
+          "state": "straightened",
+          "key": "perspective",
+          "attributes": {
+            "friendly_name": "F2 Ultra UV Deep camera Perspective",
+            "options": [
+              "uncorrected",
+              "rotated",
+              "straightened"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "SafetyPro IF2 2.0",
+      "identifier": "dev_if2",
+      "model": "xTool SafetyPro IF2 2.0",
+      "via": "dev_f2",
+      "entities": {
+        "switch.if2_buzzer": {
+          "state": "off",
+          "key": "accessory_ductfanv3_buzzer",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "SafetyPro IF2 2.0 Buzzer"
+          }
+        },
+        "fan.if2_fan": {
+          "state": "on",
+          "key": "accessory_ductfanv3_fan",
+          "attributes": {
+            "friendly_name": "SafetyPro IF2 2.0 accessory_ductfanv3_fan",
+            "preset_modes": [
+              "Auto"
+            ],
+            "percentage_step": 25,
+            "percentage": 50,
+            "preset_mode": null
+          }
+        },
+        "sensor.if2_speed": {
+          "state": "60",
+          "key": "accessory_ductfanv3_current_speed",
+          "attributes": {
+            "friendly_name": "SafetyPro IF2 2.0 accessory_ductfanv3_current_speed"
+          }
+        }
+      }
+    },
+    {
+      "name": "P2",
+      "identifier": "dev_p2",
+      "model": "xTool P2",
+      "entities": {
+        "sensor.p2_status": {
+          "state": "processing",
+          "key": "status",
+          "attributes": {
+            "friendly_name": "P2 Status",
+            "device_class": "enum"
+          }
+        },
+        "sensor.p2_progress": {
+          "state": "42",
+          "key": "task_progress",
+          "attributes": {
+            "friendly_name": "P2 task_progress"
+          }
+        },
+        "button.p2_pause": {
+          "state": "unknown",
+          "key": "pause_job",
+          "attributes": {
+            "friendly_name": "P2 Pause"
+          }
+        },
+        "button.p2_resume": {
+          "state": "unknown",
+          "key": "resume_job",
+          "attributes": {
+            "friendly_name": "P2 Resume job"
+          }
+        },
+        "button.p2_cancel": {
+          "state": "unknown",
+          "key": "cancel_job",
+          "attributes": {
+            "friendly_name": "P2 Cancel"
+          }
+        },
+        "binary_sensor.p2_cover": {
+          "state": "off",
+          "key": "lid",
+          "attributes": {
+            "friendly_name": "P2 Lid"
+          }
+        },
+        "sensor.p2_connection": {
+          "state": "ethernet",
+          "key": "connection",
+          "attributes": {
+            "friendly_name": "P2 connection",
+            "device_class": "enum",
+            "options": [
+              "ethernet",
+              "wifi"
+            ]
+          }
+        },
+        "switch.p2_red_dot": {
+          "state": "off",
+          "key": "ir_led_global",
+          "attributes": {
+            "friendly_name": "P2 Red dot"
+          }
+        },
+        "switch.p2_buzzer": {
+          "state": "on",
+          "key": "buzzer",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "P2 Buzzer"
+          }
+        },
+        "switch.p2_exhaust_setting": {
+          "state": "on",
+          "key": "exhaust_fan_setting",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "P2 Exhaust fan"
+          }
+        },
+        "select.p2_flame_level": {
+          "state": "high",
+          "key": "flame_alarm_level",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "P2 Flame alarm",
+            "options": [
+              "low",
+              "high"
+            ]
+          }
+        },
+        "number.p2_laser_x": {
+          "state": "100",
+          "key": "laser_position_x",
+          "attributes": {
+            "friendly_name": "P2 Laser position X",
+            "min": 0,
+            "max": 610,
+            "step": 0.1,
+            "unit_of_measurement": "mm",
+            "mode": "box"
+          }
+        },
+        "number.p2_laser_y": {
+          "state": "50",
+          "key": "laser_position_y",
+          "attributes": {
+            "friendly_name": "P2 Laser position Y",
+            "min": 0,
+            "max": 305,
+            "step": 0.1,
+            "unit_of_measurement": "mm",
+            "mode": "box"
+          }
+        },
+        "button.p2_move": {
+          "state": "unknown",
+          "key": "move_laser",
+          "attributes": {
+            "friendly_name": "P2 Move laser"
+          }
+        },
+        "button.p2_home": {
+          "state": "unknown",
+          "key": "home_laser_head",
+          "attributes": {
+            "friendly_name": "P2 Home laser head"
+          }
+        },
+        "button.p2_wake": {
+          "state": "unknown",
+          "key": "wake",
+          "attributes": {
+            "friendly_name": "P2 Wake"
+          }
+        },
+        "update.p2_firmware": {
+          "state": "off",
+          "key": "firmware",
+          "category": "diagnostic",
+          "attributes": {
+            "friendly_name": "P2 Firmware"
+          }
+        },
+        "light.p2_fill_right": {
+          "state": "on",
+          "key": "fill_light_2",
+          "attributes": {
+            "friendly_name": "P2 Fill light right",
+            "supported_color_modes": [
+              "brightness"
+            ],
+            "brightness": 200
+          }
+        },
+        "light.p2_fill_left": {
+          "state": "off",
+          "key": "fill_light_3",
+          "attributes": {
+            "friendly_name": "P2 Fill light left",
+            "supported_color_modes": [
+              "brightness"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "P2 Overview camera",
+      "identifier": "dev_p2_overview",
+      "model": "xTool P2 Overview camera",
+      "via": "dev_p2",
+      "entities": {
+        "camera.p2_overview": {
+          "state": "idle",
+          "key": "camera_overview",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Overview camera",
+            "view": {
+              "x": 0,
+              "y": 0,
+              "width": 610,
+              "height": 305
+            }
+          }
+        },
+        "select.p2_overview_crop": {
+          "state": "uncropped",
+          "key": "crop_preset",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Crop",
+            "options": [
+              "uncropped",
+              "sync_to_mode",
+              "process_on_slats",
+              "custom"
+            ]
+          }
+        },
+        "number.p2_thickness": {
+          "state": "3",
+          "key": "thickness_or_distance",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Thickness or distance",
+            "min": 0,
+            "max": 50,
+            "step": 0.1,
+            "unit_of_measurement": "mm",
+            "mode": "box"
+          }
+        },
+        "button.p2_measure": {
+          "state": "unknown",
+          "key": "measure_thickness_or_distance",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Measure thickness or distance"
+          }
+        },
+        "sensor.p2_measured": {
+          "state": "3.2",
+          "key": "measured_thickness_or_distance",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Measured thickness or distance",
+            "unit_of_measurement": "mm"
+          }
+        },
+        "select.p2_mode": {
+          "state": "process_on_slats",
+          "key": "processing_mode",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Mode",
+            "options": [
+              "process_on_slats",
+              "honeycomb_panel",
+              "slats_removed"
+            ]
+          }
+        },
+        "number.p2_overview_crop_width": {
+          "state": "610",
+          "key": "crop_width",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Crop width",
+            "min": 0,
+            "max": 915,
+            "step": 1,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.p2_overview_crop_height": {
+          "state": "305",
+          "key": "crop_height",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Crop height",
+            "min": 0,
+            "max": 460,
+            "step": 1,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.p2_overview_crop_center_x": {
+          "state": "305",
+          "key": "crop_center_x",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Crop center X",
+            "min": 0,
+            "max": 610,
+            "step": 0.5,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.p2_overview_crop_center_y": {
+          "state": "152.5",
+          "key": "crop_center_y",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Crop center Y",
+            "min": 0,
+            "max": 305,
+            "step": 0.5,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.p2_overview_exposure": {
+          "state": "128",
+          "key": "exposure",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Exposure",
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        },
+        "number.p2_overview_thumbnail": {
+          "state": "300",
+          "key": "thumbnail_refresh",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Thumbnail refresh interval",
+            "min": 5,
+            "max": 600,
+            "step": 1,
+            "unit_of_measurement": "s"
+          }
+        },
+        "switch.p2_overview_target": {
+          "state": "off",
+          "key": "overlay_laser_target",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Laser target",
+            "position": {
+              "target": [
+                {
+                  "x": 100,
+                  "y": 50
+                }
+              ]
+            },
+            "style": {
+              "color": [
+                0,
+                0,
+                255
+              ],
+              "line": 3,
+              "style": "solid",
+              "icon": "mdi:crosshairs",
+              "size": 10
+            }
+          }
+        },
+        "switch.p2_overview_slats": {
+          "state": "on",
+          "key": "overlay_slat_lines",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Slat lines",
+            "position": {
+              "slats": [
+                {
+                  "x0": 200,
+                  "y0": -40,
+                  "x1": 200,
+                  "y1": 340,
+                  "label": ""
+                },
+                {
+                  "x0": 300,
+                  "y0": -40,
+                  "x1": 300,
+                  "y1": 340,
+                  "label": "7"
+                }
+              ]
+            },
+            "style": {
+              "color": [
+                0,
+                200,
+                255
+              ],
+              "line": 1,
+              "style": "solid",
+              "icon": null,
+              "size": null
+            }
+          }
+        },
+        "select.p2_overview_overlays": {
+          "state": "integration",
+          "key": "overlays",
+          "category": "config",
+          "attributes": {
+            "friendly_name": "P2 Overview camera overlays",
+            "options": [
+              "integration",
+              "card"
+            ]
+          }
+        },
+        "switch.p2_overview_close": {
+          "state": "off",
+          "key": "overlay_close_camera",
+          "attributes": {
+            "friendly_name": "P2 Overview camera Close camera"
+          }
+        }
+      }
+    },
+    {
+      "name": "P2 Close camera",
+      "identifier": "dev_p2_close",
+      "model": "xTool P2 Close camera",
+      "via": "dev_p2",
+      "entities": {
+        "camera.p2_close": {
+          "state": "idle",
+          "key": "camera_closeup",
+          "attributes": {
+            "friendly_name": "P2 Close camera Close camera",
+            "view": {
+              "x": -70,
+              "y": -50,
+              "width": 140,
+              "height": 100
+            }
+          }
+        },
+        "select.p2_close_crop": {
+          "state": "studio",
+          "key": "crop_preset",
+          "attributes": {
+            "friendly_name": "P2 Close camera Crop",
+            "options": [
+              "uncropped",
+              "studio",
+              "custom"
+            ]
+          }
+        },
+        "number.p2_close_crop_width": {
+          "state": "140",
+          "key": "crop_width",
+          "attributes": {
+            "friendly_name": "P2 Close camera Crop width",
+            "min": 0,
+            "max": 140,
+            "step": 1,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.p2_close_crop_height": {
+          "state": "100",
+          "key": "crop_height",
+          "attributes": {
+            "friendly_name": "P2 Close camera Crop height",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.p2_close_crop_center_x": {
+          "state": "0",
+          "key": "crop_center_x",
+          "attributes": {
+            "friendly_name": "P2 Close camera Crop center X",
+            "min": -70,
+            "max": 70,
+            "step": 0.5,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.p2_close_crop_center_y": {
+          "state": "0",
+          "key": "crop_center_y",
+          "attributes": {
+            "friendly_name": "P2 Close camera Crop center Y",
+            "min": -50,
+            "max": 50,
+            "step": 0.5,
+            "unit_of_measurement": "mm"
+          }
+        },
+        "light.p2_close_light": {
+          "state": "on",
+          "key": "fill_light_1",
+          "attributes": {
+            "friendly_name": "P2 Close camera Fill light close",
+            "supported_color_modes": [
+              "brightness"
+            ],
+            "brightness": 90
+          }
+        },
+        "number.p2_close_exposure": {
+          "state": "128",
+          "key": "exposure",
+          "attributes": {
+            "friendly_name": "P2 Close camera Exposure",
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        },
+        "number.p2_close_thumbnail": {
+          "state": "300",
+          "key": "thumbnail_refresh",
+          "attributes": {
+            "friendly_name": "P2 Close camera Thumbnail refresh interval",
+            "min": 5,
+            "max": 600,
+            "step": 1,
+            "unit_of_measurement": "s"
+          }
+        },
+        "switch.p2_close_studio": {
+          "state": "off",
+          "key": "overlay_studio",
+          "attributes": {
+            "friendly_name": "P2 Close camera Studio"
+          }
+        },
+        "switch.p2_close_custom": {
+          "state": "on",
+          "key": "overlay_custom",
+          "attributes": {
+            "friendly_name": "P2 Close camera Custom"
+          }
+        }
+      }
+    }
+  ]
+}
