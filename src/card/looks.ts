@@ -94,7 +94,7 @@ export const LOOKS: Record<string, Look> = Object.fromEntries(MODEL_STYLES.map((
 export const STYLES: [string, string][] = [["none", "None (theme)"], ...MODEL_STYLES.map(([id, model, color]): [string, string] => [id, color ? `${model} (${color})` : model])];
 export const TONE: Record<string, string> = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, look.tone]));
 export const FLAT: Record<string, string> = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, look.flat]));
-export const DEFAULT_PATTERN = 4242;
+export const DEFAULT_REFLECTIONS = 4242;
 
 /**
  * The window's glass: a sheen along the top and two to four reflections
@@ -120,10 +120,7 @@ export function glassReflections(glare: number, pattern: number): string {
   return layers.join(", ");
 }
 
-// The same keys and values as the SVS and Lampster cards
-export const FEATURES_STYLES: [string, string][] = [["match", "Match style"], ["flat", "Flat"], ["console", "Console"]];
 // How far a features style's patch or channel reaches around each control (px)
 export const CHANNEL_PAD: Record<string, number> = { match: 0, flat: 2, console: 3 };
 // The window's edge inside the title row (px)
 export const WINDOW_MARGIN = 4;
-export const DEFAULT_FEATURES_STYLE = "console";

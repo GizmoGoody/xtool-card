@@ -59,7 +59,7 @@ Adding a repository from a link needs a connection to GitHub, which the Marketpl
 
 ## Styles
 
-The card's **Style** option draws the tile in the colors of an xTool machine. The editor has a style for each model, and for each color a model is sold in; a new card starts with its laser's model's style. [xTool Machine Colors](https://gizmogoody.github.io/xtool-card/colorways.html) shows every style's colors beside the xTool photos they come from.
+The card's **Style** option (`style.model`) draws the tile in the colors of an xTool machine. The editor has a style for each model, and for each color a model is sold in; a new card starts with its laser's model's style. [xTool Machine Colors](https://gizmogoody.github.io/xtool-card/colorways.html) shows every style's colors beside the xTool photos they come from.
 
 ## Configuration
 
@@ -85,22 +85,22 @@ Every tile card option works as it does on a tile card. The card changes the def
 | `state_content` | The state, the engraving lens (on a laser that has one) and the time the job has run |
 | `show_entity_picture` | Always on: the state picture is shown in place of the icon |
 
-The card adds these options:
+The card adds these options. A name with a dot is an option in a group (`style:` with `model:` in it):
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `entity` | entity | Required | The laser's Status sensor. In the editor, choose the **Laser** and the card finds it. |
-| `style` | string | The laser model's style | The xTool style, by its id (see [xTool Machine Colors](https://gizmogoody.github.io/xtool-card/colorways.html)), or `none` to follow your theme. |
-| `features_style` | `match`, `flat`, `console` | `console` | How the features sit on a styled card: on the body, on a plain patch of the body's color, or in a channel pressed into the body. |
-| `enabled_color` | color | `info` | The color of keys that are on, and of sliders. Job keys and safety warnings keep their own colors. |
-| `pattern` | number | `4242` | Where the reflections fall on a styled card's window. **Randomize reflections** in the editor picks a new one. |
+| `style.model` | string | The laser's own model | The xTool style, by its id (see [xTool Machine Colors](https://gizmogoody.github.io/xtool-card/colorways.html)), or `none` to follow your theme. |
+| `style.reflections` | number | `4242` | Where the reflections fall on a styled card's window. **Randomize reflections** in the editor picks a new one. |
+| `features_options.style` | `match`, `flat`, `console` | `console` | How the features sit on a styled card: on the body, on a plain patch of the body's color, or in a channel pressed into the body. |
+| `features_options.enabled_color` | color | `info` | The color of keys that are on, and of sliders. Job keys and safety warnings keep their own colors. |
+| `features_options.last_full_width` | boolean | `true` | With the features beside the title, a last feature alone in its row stretches across both columns. |
+| `badges.status` | list | `alarm`, `safety_key`, `lid`, `safety_checks` | The badge at the top right of the picture. When several apply, the first in the list shows. Also offered: `firmware`. Only the ones the laser has are used. |
+| `badges.connection` | `true`, `disconnected`, `false` | `true` | The badge at the bottom right of the picture: Ethernet, Wi-Fi or USB, or that the laser is unavailable. `disconnected` shows it only while the laser is unavailable, and `false` never. |
 | `collapsible` | boolean | `true` | A tap on the card shows or hides its features, in place of the card's tap action. A tap on the icon still works as set. |
 | `expanded_at_load` | boolean | `false` | A collapsible card starts expanded. After a tap, the browser remembers the choice. |
 | `expand_when_powered_on` | boolean | `true` | A collapsible card expands when the laser turns on. |
 | `collapse_when_powered_off` | boolean | `true` | A collapsible card collapses when the laser turns off. |
-| `last_feature_full_width` | boolean | `true` | With the features beside the title, a last feature alone in its row stretches across both columns. |
-| `status_badge` | list | `alarm`, `safety_key`, `lid`, `safety_checks` | The badge at the top right of the picture. When several apply, the first in the list shows. Also offered: `firmware`. Only the ones the laser has are used. |
-| `connection_badge` | boolean | `true` | A badge at the bottom right of the picture: Ethernet, Wi-Fi or USB, or that the laser is unavailable. |
 | `status_light` | boolean | `true` | A thin ring around the picture in the color and pattern of the laser's own status light. |
 | `progress_edge` | map | See below | The bar that fills along the card while a job runs. |
 | `overlay_styles` | map | The integration's | How the card draws each camera overlay, by the overlay's name: `color`, `line`, `style` (`solid`, `dashed`, `dotted`), `icon` and `size` (px), as each overlay allows. |

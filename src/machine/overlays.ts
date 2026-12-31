@@ -1,7 +1,7 @@
 // The overlays the card can draw over a camera's picture, and their styles
 // in the card's options.
 import { ENABLED, cssColor, STATE_COLORS } from "../const";
-import { entityName, type Config, type HassEntity, type HomeAssistant } from "@gizmogoody/card-package";
+import { checkGroup, entityName, isGroup, type Config, type HassEntity, type HomeAssistant, type OptionGroup } from "@gizmogoody/card-package";
 import type { Control } from "./controls";
 import { deviceOf, type Camera } from "./device";
 import { OVERLAY_PREFIX } from "./roles";
@@ -62,6 +62,18 @@ export function lookOf(styles: Config | undefined, name: string): Config {
 export function ownStyles(styles?: Config): Config | undefined {
   const own = Object.fromEntries(Object.keys(styles ?? {}).map((name) => [name, lookOf(styles, name)]).filter(([, look]) => Object.keys(look).length));
   return Object.keys(own).length ? own : undefined;
+}
+
+// Each style option's values, for the check
+const LOOK_GROUP: OptionGroup = {
+  color: { type: "text" }, line: { type: "number" }, style: { choices: LINE_STYLES }, icon: { type: "text" }, size: { type: "number" },
+};
+
+/** Check the card's Overlay styles; a wrong one throws, naming what it can be. */
+export function checkOverlayStyles(styles: unknown): void {
+  if (styles === undefined) return;
+  if (!isGroup(styles)) throw new Error("overlay_styles must be a group with a style for each overlay, such as laser_target");
+  for (const name of Object.keys(styles)) checkGroup(lookOf(styles, name), LOOK_GROUP, `overlay_styles.${name}`);
 }
 
 /** A style option's field; left empty (or Integration), the integration's. */

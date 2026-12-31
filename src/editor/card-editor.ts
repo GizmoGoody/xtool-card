@@ -3,11 +3,14 @@
 // own options under xTool.
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
-import { fire, select, StatesProvider, type Config, type HomeAssistant } from "@gizmogoody/card-package";
-import { INTEGRATION, LOOK_OPTIONS, lookOf, overlayLooks, overlayStylesField, ownStyles } from "../machine/overlays";
-import { DEFAULT_FEATURES_STYLE, FEATURES_STYLES, STYLES, TONE } from "../card/looks";
 import {
-  DEFAULT_FEATURES_POSITION, defaultStatusBadges, DIRECTIONS, EDGES, laserStatus, minimal, OWN_KEYS, PREVIEW_OPEN, PROGRESS_DEFAULTS,
+  choiceHelp, connectionBadgeField, deviceField, editorStyles, featuresStyleField, fieldHelper, fieldLabel, fire, fromForm, groupOf, innerSection, memo,
+  menuField, productSection, select, StatesProvider, toForm, type Config, type HomeAssistant,
+} from "@gizmogoody/card-package";
+import { INTEGRATION, LOOK_OPTIONS, lookOf, overlayLooks, overlayStylesField, ownStyles } from "../machine/overlays";
+import { LOOKS, STYLES } from "../card/looks";
+import {
+  badgeOptions, cardGroups, DEFAULT_FEATURES_POSITION, DIRECTIONS, EDGES, featuresOptions, laserStatus, minimal, OWN_KEYS, PREVIEW_OPEN, PROGRESS_DEFAULTS,
   progressOptions, SHOW_WHILE, statusBadgesOf, styleOf, tileConfig, withJobAttributes, xtoolStatusSensors,
 } from "../card/options";
 
@@ -60,23 +63,11 @@ function tileEditorType(): string | null {
   return TILE_EDITOR_TYPE;
 }
 
-const label = (s: Config) => s.label ?? s.title ?? s.name;
-const helper = (s: Config) => s.helper;
-
 export class XtoolCardEditor extends LitElement {
-  static override styles = css`
+  static override styles = [editorStyles, css`
     #tile { display: block; }
-    #laser { display: block; margin-bottom: 24px; }
-    ha-expansion-panel {
-      display: block; margin-top: 24px;
-      --expansion-panel-content-padding: 0;
-      border-radius: var(--ha-border-radius-md, 8px);
-      --ha-card-border-radius: var(--ha-border-radius-md, 8px);
-    }
-    ha-expansion-panel > [slot="header"] { margin: 0; font-size: inherit; font-weight: inherit; }
-    .content { padding: 12px; display: grid; gap: 16px; }
     .row { display: flex; align-items: center; gap: 12px; }
-  `;
+  `];
 
   private _hass?: HomeAssistant;
   private _config?: Config;
@@ -171,50 +162,73 @@ export class XtoolCardEditor extends LitElement {
   protected override render(): TemplateResult {
     const c = this._config;
     const hass = this._hass;
-    const style = c ? styleOf(c, hass) : "none";
-    const styled = !!TONE[style];
+    const model = c ? styleOf(c, hass) : "none";
+    const look = LOOKS[model];
     return html`
-      <ha-form id="laser" .hass=${hass} .schema=${this._laserSchema()} .data=${{ device: c && hass?.entities?.[c.entity]?.device_id }}
-        .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._laserChanged}></ha-form>
+      ${deviceField({
+        hass, label: "Laser",
+        filter: { integration: DOMAIN, entity: [{ integration: DOMAIN, domain: "sensor", device_class: "enum" }] },
+        entity: c?.entity,
+        entityOf: (device) => laserStatus(this._hass, device),
+        picked: (entity) => this._update({ entity }),
+      })}
       ${this._tileEditor ?? html`<div id="tile"></div>`}
-      <ha-expansion-panel outlined expanded>
-        <div slot="header" role="heading" aria-level="3">xTool</div>
-        <div class="content">
-          <ha-form id="style" .hass=${hass} .schema=${this._styleSchema()} .data=${{ style }}
-            .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._changed}></ha-form>
-          <div class="row" id="row" style=${styled ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>
-          <ha-form id="form" .hass=${hass} .schema=${c ? this._schema(c, styled) : []} .data=${c ? this._data(c) : {}}
-            .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._changed}></ha-form>
-        </div>
-      </ha-expansion-panel>`;
+      ${productSection(hass, DOMAIN, "xTool", html`
+        ${innerSection("Style", html`
+          <ha-form id="style" .hass=${hass} .schema=${memo(this._styleSchema(model))} .data=${{ model }}
+            .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._styleChanged}></ha-form>
+          <div class="row" id="row" style=${look?.glare ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>`,
+          { id: "style-panel" })}
+        <ha-form id="form" .hass=${hass} .schema=${c ? memo(this._schema(c, !!look)) : []} .data=${c ? this._data(c) : {}}
+          .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>`)}`;
   }
 
-  private _laserSchema(): Config[] {
+  private _styleSchema(model: string): Config[] {
+    const lead = "The body and window drawn behind the card. Defaults to your laser's model.";
     return [{
-      name: "device", label: "Laser", required: true,
-      selector: { device: { integration: DOMAIN, entity: [{ integration: DOMAIN, domain: "sensor", device_class: "enum" }] } },
-    }];
-  }
-
-  private _styleSchema(): Config[] {
-    return [{
-      name: "style", label: "xTool style",
-      helper: "Defaults to your laser model's style. None follows your theme.",
-      selector: select(STYLES),
+      ...menuField({ name: "model", label: "Style", choices: STYLES, chosen: model }),
+      helper: choiceHelp(lead, model === "none" ? "none" : "model", {
+        none: "None: the card follows your theme.", model: "The model's own body and window colors.",
+      }),
     }];
   }
 
   private _schema(c: Config, styled: boolean): Config[] {
     return [
-      ...(styled ? [{
-        name: "features_style", label: "Features style",
-        helper: "Match style: the controls sit on the body. Flat: on a plain patch of the body's color. Console: in a channel pressed into the body.",
-        selector: select(FEATURES_STYLES),
-      }] : []),
       {
-        name: "enabled_color", label: "Enabled color",
-        helper: "The color of keys that are on, and of sliders. Job keys and Safety warnings keep their own colors.",
-        selector: { ui_color: { default_color: ENABLED_COLOR, extra_options: STATE_COLORS } },
+        type: "expandable", name: "features_options", title: "Features options",
+        schema: [
+          ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
+            name: "last_full_width", label: "Last feature full width",
+            helper: "The features sit beside the title in two columns. When the last one ends up alone in its row, it stretches across both columns instead of leaving the other empty.",
+            selector: { boolean: {} },
+          }] : []),
+          ...(styled ? [featuresStyleField(featuresOptions(c).style, "body")] : []),
+          {
+            name: "enabled_color", label: "Enabled color",
+            helper: "The color of keys that are on, and of sliders. Job keys and safety warnings keep their own colors.",
+            selector: { ui_color: { default_color: ENABLED_COLOR, extra_options: STATE_COLORS } },
+          },
+        ],
+      },
+      {
+        type: "expandable", name: "badges", title: "Badges",
+        schema: [
+          {
+            name: "status", label: "Status badge",
+            helper: "Shown at the top right of the card's icon. When several of the statuses chosen apply, the badge shows the first one in this list; when none applies, the badge is hidden.",
+            selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: statusBadgesOf(this._hass, c.entity).map(([value, text]) => ({ value, label: text })) } },
+          },
+          connectionBadgeField(badgeOptions(c).connection, "laser", {
+            true: "Show: how Home Assistant reaches the laser (Ethernet, Wi-Fi or USB), or Unavailable while the laser is unavailable.",
+            disconnected: "Show only when not connected: only while the laser is unavailable.",
+          }),
+          {
+            name: "status_light", label: "Status light",
+            helper: "A thin ring around the card's icon that copies the color and pattern of the laser's own status light.",
+            selector: { boolean: {} },
+          },
+        ],
       },
       {
         name: "collapsible", label: "Collapsible",
@@ -226,26 +240,6 @@ export class XtoolCardEditor extends LitElement {
         { name: "expand_when_powered_on", label: "Expand when powered on", selector: { boolean: {} } },
         { name: "collapse_when_powered_off", label: "Collapse when powered off", selector: { boolean: {} } },
       ] : []),
-      ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
-        name: "last_feature_full_width", label: "Last feature full width",
-        helper: "The features sit beside the title in two columns. When the last one ends up alone in its row, it stretches across both columns instead of leaving the other empty.",
-        selector: { boolean: {} },
-      }] : []),
-      {
-        name: "status_badge", label: "Status badge",
-        helper: "Shown at the top right of the picture. When several apply, the first in this list shows.",
-        selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: statusBadgesOf(this._hass, c.entity).map(([value, text]) => ({ value, label: text })) } },
-      },
-      {
-        name: "connection_badge", label: "Connection badge",
-        helper: "Shown at the bottom right of the picture: how Home Assistant reaches the laser (Ethernet, Wi-Fi or USB), or that the laser is unavailable.",
-        selector: { boolean: {} },
-      },
-      {
-        name: "status_light", label: "Status light",
-        helper: "A thin ring around the picture that copies the color and pattern of the laser's own status light.",
-        selector: { boolean: {} },
-      },
       {
         type: "expandable", name: "progress_edge", title: "Progress edge",
         schema: [
@@ -277,52 +271,42 @@ export class XtoolCardEditor extends LitElement {
 
   private _data(c: Config): Config {
     return {
-      features_style: c.features_style ?? DEFAULT_FEATURES_STYLE,
-      ...(c.enabled_color ? { enabled_color: c.enabled_color } : {}),
-      status_badge: Array.isArray(c.status_badge) ? c.status_badge : defaultStatusBadges(this._hass, c.entity),
-      connection_badge: c.connection_badge !== false,
-      status_light: c.status_light !== false,
+      features_options: featuresOptions(c),
+      // The status light is the card's own option, shown with the badges
+      badges: { ...toForm(badgeOptions(c, this._hass), cardGroups().badges), status_light: c.status_light !== false },
       progress_edge: progressOptions(c),
       collapsible: c.collapsible !== false,
       expanded_at_load: c.expanded_at_load === true,
       collapse_when_powered_off: c.collapse_when_powered_off !== false,
       expand_when_powered_on: c.expand_when_powered_on !== false,
-      last_feature_full_width: c.last_feature_full_width !== false,
       // Style shows Integration until one of its own is chosen
       overlay_styles: Object.fromEntries(overlayLooks(this._hass, c.entity).map((look) => [look.name,
         { ...(LOOK_OPTIONS[look.kind].includes("style") ? { style: INTEGRATION } : {}), ...lookOf(c.overlay_styles, look.name) }])),
     };
   }
 
-  private _laserChanged = (ev: CustomEvent): void => {
+  private _styleChanged = (ev: CustomEvent): void => {
     ev.stopPropagation();
-    const status = laserStatus(this._hass, ev.detail.value?.device);
-    if (status && status !== this._config?.entity) this._update({ entity: status });
+    this._update({ style: { ...groupOf(this._config, "style"), ...ev.detail.value } });
   };
 
   private _randomize = (): void => {
-    this._update({ pattern: 1 + Math.floor(Math.random() * 99999) });
+    this._update({ style: { ...groupOf(this._config, "style"), reflections: 1 + Math.floor(Math.random() * 99999) } });
   };
 
-  // Either form changed: both forms' values make the card's options
   private _changed = (ev: CustomEvent): void => {
     ev.stopPropagation();
-    const root = this.renderRoot;
-    const formData = (id: string) => (root.querySelector(`#${id}`) as HTMLElement & { data?: Config } | null)?.data ?? {};
-    const v = { ...formData("style"), ...formData("form"), ...ev.detail.value };
+    const v = ev.detail.value;
+    const { status_light, ...badges } = v.badges ?? {};
     this._update({
-      style: v.style ?? "none",
-      features_style: v.features_style,
-      enabled_color: v.enabled_color,
-      status_badge: v.status_badge ?? [],
-      connection_badge: v.connection_badge !== false,
-      status_light: v.status_light !== false,
+      features_options: v.features_options,
+      badges: fromForm({ ...badges, status: badges.status ?? [] }, cardGroups().badges),
+      status_light: status_light !== false,
       progress_edge: { ...PROGRESS_DEFAULTS, ...(v.progress_edge ?? {}) },
       collapsible: v.collapsible !== false,
       expanded_at_load: v.expanded_at_load === true,
       collapse_when_powered_off: v.collapse_when_powered_off !== false,
       expand_when_powered_on: v.expand_when_powered_on !== false,
-      last_feature_full_width: v.last_feature_full_width !== false,
       overlay_styles: ownStyles(v.overlay_styles),
     });
   };

@@ -8,7 +8,7 @@
  * load unless the test sets them (the card's defaults are the model's style
  * and collapsed: see the "defaults" checks, which use addDefaultCard).
  */
-window.addCard = (title, config, options) => addDefaultCard(title, { style: "none", expanded_at_load: true, ...config }, options);
+window.addCard = (title, config, options) => addDefaultCard(title, { style: { model: "none" }, expanded_at_load: true, ...config }, options);
 
 /** The config each card was last given by the checks (the card's own copy is private). */
 const configs = new WeakMap();
@@ -70,4 +70,18 @@ window.addFeature = (config, { hass, entityId = "sensor.f2_status" } = {}) => {
 window.pictureOf = (card) => {
   const img = card.shadowRoot.querySelector("hui-tile-card")?.shadowRoot.querySelector("ha-tile-icon").shadowRoot.querySelector("img");
   return img ? decodeURIComponent(img.getAttribute("src").replace("data:image/svg+xml,", "")) : "";
+};
+
+/** Change some of a form's values, as Home Assistant's form does: every other value is sent as it is. A group's values are changed one by one. */
+window.changeForm = (form, changes) => {
+  const group = (value) => value && typeof value === "object" && !Array.isArray(value);
+  const merge = (data, more) => Object.fromEntries([...new Set([...Object.keys(data), ...Object.keys(more)])]
+    .map((key) => [key, !(key in more) ? data[key] : group(data[key]) && group(more[key]) ? merge(data[key], more[key]) : more[key]]));
+  form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: merge(form.data, changes) } }));
+};
+
+/** A field of a form, by its name, in any of its sections. */
+window.fieldOf = (form, name) => {
+  const find = (schema) => (schema ?? []).reduce((found, field) => found ?? (field.name === name && !field.schema ? field : find(field.schema)), undefined);
+  return find(form.schema);
 };
