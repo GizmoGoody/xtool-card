@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>xTool card: the standard checks</title>
+<style>
+  body { margin: 0; padding: 16px; background: #111; color: #ddd; font: 13px Roboto, "Segoe UI", sans-serif; }
+  #cards { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+  figure { margin: 0; } figcaption { margin-bottom: 4px; color: #aaa; }
+  pre { white-space: pre-wrap; }
+</style>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/stand-ins.js"></script>
+<script src="devices.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/load.js" data-card="xtool-card"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/checks.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/standard.js"></script>
+<script src="helpers.js"></script>
+<div id="cards"></div>
+<pre id="report" data-result="running">running</pre>
+<script>
+  // The checks every card takes (STD-1 to STD-12), from the shared package
+  runChecks(async () => {
+    await standardChecks({
+      product: "xTool",
+      device: "Laser",
+      domain: "xtool",
+      config: {
+        // The F2 Ultra UV with the safety key out: keys on, off and in a warning, and read-outs all show.
+        // Without Lights: its sliders are Home Assistant's own features inside it, which the checks would count too
+        entity: "sensor.f2_status",
+        features: [
+          { type: "custom:xtool-job", views: { compact: true } },
+          { type: "custom:xtool-controls" },
+          { type: "custom:xtool-configuration" },
+          { type: "custom:xtool-safety" },
+          { type: "custom:xtool-focus" },
+          { type: "custom:xtool-safetypro-if2-fan" },
+          // Without Perspective, which is Home Assistant's own select menu
+          { type: "custom:xtool-cameras", controls: ["camera_buttons"] },
+        ],
+      },
+      // The time on a camera's photo
+      ownColors: ".shot",
+      hass: makeHass({ "binary_sensor.f2_safety_key": "off" }),
+      options: {
+        style: ["model"],
+        features_options: ["style", "title_row", "last_full_width"],
+        badges: ["status", "connection"],
+        views: ["card_load", "laser_on", "laser_off"],
+        progress_edge: ["enabled", "path", "direction", "ends", "track"],
+      },
+    });
+  });
+</script>
