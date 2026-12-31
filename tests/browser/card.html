@@ -250,20 +250,20 @@
     check("error", svg.error.includes("M12 2.5 22.5 21H1.5z"), "a warning triangle");
 
     // Badges
-    const badge = (card) => card.shadowRoot.querySelector(".badge.status");
-    const on = (card) => badge(card).classList.contains("on");
+    const badge = (card) => card.shadowRoot.querySelector('.icon-badge[data-badge="attention"]');
+    const on = (card) => !!badge(card);
     check("no badge", !on(badges.none), "no badge when all is well");
     check("safety key out", on(badges.key) && badge(badges.key).title === "Safety key removed", "the safety key badge");
     check("a safety check off", on(badges.safetyOff) && badge(badges.safetyOff).title === "A safety check is off", "the safety check badge");
-    const link = (card) => card.shadowRoot.querySelector(".badge.connection");
-    const linkOn = (card) => link(card).classList.contains("on");
+    const link = (card) => card.shadowRoot.querySelector('.icon-badge[data-badge="connection"]');
+    const linkOn = (card) => !!link(card);
     check("unavailable", !on(badges.offline) && linkOn(badges.offline) && link(badges.offline).title === "Unavailable",
       "a Status entity that is unavailable: the connection badge says so, not the status badge");
     check("connection", !linkOn(badges.none), "the F2 has no Connection sensor: no connection badge while it is available");
     check("connection", on(badges.ethernet) && linkOn(badges.ethernet) && link(badges.ethernet).title === "Connection: ethernet"
-      && link(badges.ethernet).style.background.includes("--xtool-enabled-color"), "the P2 on Ethernet, in the enabled color, beside the lid badge");
+      && link(badges.ethernet).style.getPropertyValue("--icon-badge-color").includes("--xtool-enabled-color"), "the P2 on Ethernet, in the enabled color, beside the lid badge");
     check("connection", link(badges.wifi).title === "Connection: wifi", "the P2 on Wi-Fi");
-    const shows = (el) => el.querySelector("ha-state-icon");
+    const shows = (el) => el.querySelector("ha-state-icon, ha-icon");
     check("badge icons", shows(link(badges.ethernet)).stateObj?.entity_id === "sensor.p2_connection" && !shows(link(badges.ethernet)).icon,
       "the connection badge shows the Connection sensor's own icon");
     check("badge icons", shows(link(badges.offline)).icon === "mdi:lan-disconnect", "unavailable: Home Assistant's disconnected icon");
@@ -279,15 +279,28 @@
       check("connection", Math.abs(top.left - bottom.left) < 0.5 && Math.abs(top.width - bottom.width) < 0.5 && bottom.top > top.bottom,
         `the same size, straight below the status badge (${top.left},${top.top} and ${bottom.left},${bottom.top})`);
     }
+    {
+      const looks = [badge(badges.key), link(badges.ethernet), badge(badges.offline) ?? link(badges.offline)].map((el) => {
+        const style = getComputedStyle(el), size = getComputedStyle(shows(el)).getPropertyValue("--mdc-icon-size").trim();
+        return size === "16px" && style.borderTopWidth === "0px" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.filter.includes("drop-shadow");
+      });
+      check("badge look", looks.every(Boolean), `icons of 16 px with a halo, without a circle (${looks})`);
+      const behind = (card) => { const tile = card.shadowRoot.querySelector("hui-tile-card").classList; return ["dark", "light"].find((tone) => tile.contains(tone)) ?? "theme"; };
+      const halos = [badges.key, badges.lid, pictures.fire].map((card) => badge(card).classList.contains(behind(card)));
+      check("badge look", halos.every(Boolean), `the halo follows what is behind the badge (${halos})`);
+    }
     check("badges turned off", !on(badges.chosen), "no badge when none are chosen");
     check("P2 lid open", on(badges.lid) && badge(badges.lid).title === "Lid open", "the lid badge");
     check("badge order", badge(badges.alarmFirst).title === "Alarm", "alarm listed first: the alarm shows");
     check("badge order", badge(badges.keyFirst).title === "Safety key removed", "safety key listed first: the safety key shows, though the alarm is also on");
     check("badge order", badge(badges.firstApplies).title === "Safety key removed", "the first listed that applies shows");
     check("fire warning", on(pictures.fire) && badge(pictures.fire).title === "Fire warning", "the fire badge comes first");
-    const icon = badges.key.shadowRoot.querySelector("hui-tile-card").shadowRoot.querySelector("ha-tile-icon").getBoundingClientRect();
-    const b = badge(badges.key).getBoundingClientRect();
-    check("safety key out", Math.abs(b.left + b.width / 2 - (icon.left + icon.width * (.5 + .5 * 16.7 / 20 * .7071))) < 1, "the badge sits tucked in from the picture's edge");
+    const icon = badges.key.shadowRoot.querySelector("hui-tile-card").shadowRoot.querySelector("ha-tile-icon");
+    const b = badge(badges.key).getBoundingClientRect(), box = icon.getBoundingClientRect();
+    // The picture, without the padding Home Assistant adds for a larger tap area
+    const radius = (box.width - 2 * parseFloat(getComputedStyle(icon).paddingLeft)) / 2;
+    const away = [b.left + b.width / 2 - (box.left + box.width / 2), box.top + box.height / 2 - (b.top + b.height / 2)];
+    check("safety key out", away.every((d) => Math.abs(d - radius * 16.7 / 20 * .7071) < 1), `the badge sits tucked in from the picture's edge (${away})`);
 
     // Progress edge
     const edge = (card) => card.shadowRoot.getElementById("edge");

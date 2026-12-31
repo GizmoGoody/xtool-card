@@ -1,5 +1,5 @@
 // The card's own look: the frame, the xTool style's body and window, the
-// features styles' patches and channels, the progress edge and the badges.
+// features styles' patches and channels, and the progress edge.
 import { css } from "lit";
 
 export const cardStyles = css`
@@ -97,21 +97,6 @@ export const cardStyles = css`
     font: 700 14px/1 var(--ha-font-family-body, inherit); text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
   }
   #pct.on { display: block; }
-
-  /* The badges on the picture: the status badge at the top right, the connection badge at the bottom right */
-  .badge {
-    position: absolute; z-index: 3; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box;
-    display: none; place-items: center; border-radius: 50%; pointer-events: none;
-    border: 2px solid var(--xtool-badge-ring, var(--ha-card-background, var(--card-background-color, #fff)));
-    color: #fff;
-  }
-  .badge.on { display: grid; }
-  .badge { overflow: hidden; line-height: 0; }
-  .badge ha-state-icon {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    --mdc-icon-size: 12px; --ha-icon-display: flex;
-  }
-  .styled .badge { --xtool-badge-ring: rgba(0, 0, 0, .55); }
 `;
 
 const ICON_PADDING = "6px";

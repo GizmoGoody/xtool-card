@@ -29,7 +29,7 @@ They also find a few parts by their class names:
 - `row` (a feature's row) and `sections` / `line` (the camera's two lines)
 - `key`, `field` and `slide` (the items in a row), and `group` (a field with its key)
 - `shot` (the camera picture), `hint`, `time`, `marks` / `looks` (the overlays drawn by the card) and `reticle`
-- `frame` / `styled` (the styled card), `area` (a patch or channel), and `badge status` / `badge connection`
+- `frame` / `styled` (the styled card), `area` (a patch or channel), and `icon-badge` with `data-badge` (`attention`, `connection`)
 
 **"Real Home Assistant"** marks a behavior the stand-ins cannot show. Check it on a dashboard.
 
@@ -60,7 +60,7 @@ They also find a few parts by their class names:
 ## Badges, status light and progress edge
 | ID | Behavior | Checked in |
 | --- | --- | --- |
-| D-1 | The status badge is at the top right of the picture: the first in the Status badge list that applies (alarm, safety key, lid, safety checks, firmware), with that entity's own icon. A fire warning comes first. Only the badges the laser has are offered. Saved as `badges.status`. | card.html "no badge", "safety key out", "a safety check off", "badge order", "badge icons", "P2 lid open", "badges turned off", editor.html "badges" |
+| D-1 | The status badge is at the top right of the picture: the first in the Status badge list that applies (alarm, safety key, lid, safety checks, firmware), with that entity's own icon. A fire warning comes first. Icons are 16 px, in their color, with a halo and no circle. Only the badges the laser has are offered. Saved as `badges.status`. | card.html "no badge", "safety key out", "a safety check off", "badge order", "badge icons", "badge look", "P2 lid open", "badges turned off", editor.html "badges" |
 | D-2 | The connection badge is at the bottom right: Ethernet, Wi-Fi or USB in the Enabled color, or Unavailable. It is the same size as the status badge, straight below it, tucked in from the picture's edge. `badges.connection`: Show (the default), Show only when not connected (only Unavailable), or Hide (never, also while the laser is unavailable). | card.html "connection", "unavailable", "badge icons" |
 | D-3 | The status light is a 3 px ring on the tile's icon, in the color and pattern of the laser's own light (white, blinking slowly while it works; the P2's ring white while idle). None while the laser is off. It is on by default. | card.html "status light", editor.html "status light" |
 | D-4 | The progress edge fills along the chosen edge (top by default, or bottom, left, right, around) while a job runs. It can start and end along the edge, show the percentage, and use the state's color or thresholds. With no progress sensor it sweeps. | card.html "progress 42 on top", "from 10 to 90", "around", "left", "edge none", "not shown while idle", "thresholds", "no progress sensor: sweep" |
