@@ -588,7 +588,7 @@ export class XtoolCard extends LitElement {
     // A number field is a pane of the window's glass (see the features' styles)
     for (const [name, value] of [["--xtool-field", look && "var(--xtool-glass)"], ["--xtool-field-opacity", look && "1"],
       ["--xtool-field-text", look?.ink], ["--xtool-field-edge", look && "var(--xtool-edge)"],
-      ["--xtool-body", look?.body], ["--xtool-glass", look?.glass], ["--xtool-edge", look?.edge], ["--xtool-dim", look?.dim]] as [string, string | undefined][]) {
+      ["--xtool-body", look?.body], ["--xtool-glass", look?.glass], ["--xtool-edge", look?.edge]] as [string, string | undefined][]) {
       if (value) frame.style.setProperty(name, value);
       else frame.style.removeProperty(name);
     }

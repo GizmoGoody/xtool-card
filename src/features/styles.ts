@@ -40,7 +40,7 @@ export const FEATURE_CSS = `
   }
   .field::before { content: ""; position: absolute; inset: 0; background: var(--feature-color); opacity: .2; }
   /* On an xTool style, a number field is a pane of its window's glass, in its window's text color */
-  .field:not(.readout):not(.disabled) { color: var(--xtool-field-text, var(--xtool-text, var(--primary-text-color))); box-shadow: var(--xtool-field-edge, none); text-shadow: none; }
+  .field:not(.readout):not(.disabled) { color: var(--xtool-field-text, var(--xtool-text, var(--primary-text-color))); box-shadow: var(--xtool-field-edge, none); }
   .field:not(.readout):not(.disabled)::before { background: var(--xtool-field, var(--feature-color)); opacity: var(--xtool-field-opacity, .2); }
   .field:focus-within { outline: 2px solid var(--feature-color); outline-offset: 2px; }
   .field > * { position: relative; }
