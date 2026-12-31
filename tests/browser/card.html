@@ -439,6 +439,10 @@
     preview.hass = f2("off");
     await wait(50);
     check("editor preview", inner(preview).config.features.length === 3, "adding a feature, or the laser turning off, leaves it expanded");
+    preview.setConfig({ ...previewConfig, features: [{ type: "custom:xtool-safety" }, { type: "custom:xtool-job" }] });
+    await wait(50);
+    const drawn = deep(preview, "xtool-job, xtool-controls, xtool-safety").map((el) => el.localName).join();
+    check("features changed", drawn === "xtool-safety,xtool-job", `other features in the same places are drawn as themselves (${drawn})`);
     inner(preview).shadowRoot.querySelector("ha-card").dispatchEvent(new CustomEvent("ll-custom", { bubbles: true, composed: true, detail: inner(preview).config.tap_action }));
     await wait(50);
     preview.setConfig({ ...previewConfig, style: "p2_grey" });
