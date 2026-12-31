@@ -51,7 +51,7 @@ They also find a few parts by their class names:
 | ID | Behavior | Checked in |
 | --- | --- | --- |
 | C-1 | The card has three views: Collapsed, Compact (the features with Show in the compact view on, `views.compact`) and Expanded. Tap shows Compact and double tap Expanded by default, the view shown again collapses the card, and an icon tap has no default. Each interaction can have a view action or a Home Assistant action. A tap between the features changes nothing. The browser remembers the view, for each laser. | card.html "views", editor.html "editor, interactions", "feature, compact" |
-| C-2 | The card loads Collapsed by default (`views.card_load`). Collapsed, the first feature stays beside the title, as on a tile card, and the card is one row tall. | card.html "collapsed at load", "collapsed at load, inline", "collapsed, controls inline", "header" |
+| C-2 | The card loads Collapsed by default (`views.card_load`). Collapsed, the card is one row tall: the title, and with `features_options.title_row` on, the first feature beside it. | card.html "collapsed at load", "collapsed at load, inline", "collapsed, controls inline", "header" |
 | C-3 | By default the card changes to Compact when the laser turns on (`views.laser_on`) and to Collapsed when it turns off (`views.laser_off`). Only a change of power does either: a job changes nothing. The browser does not remember these. A card that loads while the laser is off shows no more than `views.laser_off`, and an interaction still opens it. | card.html "laser on", "laser off", "off at load" |
 | C-4 | The editor's preview starts Expanded. Edits and the laser turning off leave it as it is; an interaction in the preview does not touch the view the dashboard remembers. | card.html "editor preview" |
 | C-5 | Leaving edit mode returns the card to how the dashboard shows it. | card.html "dashboard edit ends" |
@@ -80,9 +80,10 @@ They also find a few parts by their class names:
 | ID | Behavior | Checked in |
 | --- | --- | --- |
 | L-1 | Features inline: half width, left and right in the order chosen, none overlapping. Last feature full width (on by default) stretches a last feature alone in its row. Each feature is told how many columns share its row. At the bottom, Home Assistant's one column. | card.html "layout, last feature", "layout, bottom", "layout, core" |
+| L-7 | With Features in title row off (the default), the title row shows only the title and every feature sits below it in two columns. On, the first feature sits beside the title, but a camera does not fit there and goes below. | card.html "layout, title row", editor.html "editor" |
 | L-2 | The camera is full width by default. Without it, the features after it sit beside it, one per row, until they pass the bottom of the picture. A feature alone before a full-width camera takes the full width. | card.html "layout, camera full width", "layout, camera in one column", "layout, camera cells"; unit "featurePlaces" |
 | L-3 | A feature that shows nothing takes no place, and neither does Home Assistant's element around it. | features.html "empty", "focus, inner lens" |
-| L-4 | The window holds the inline feature, centered on the icon. Space under the window equals the space between rows, in every features style and position. The title row is the same height on every card. | card.html "gap", "inline job", "header" |
+| L-4 | The window holds the feature beside the title, centered on the icon. Space under the window equals the space between rows, in every features style and position. The title row is the same height on every card. | card.html "gap", "inline job", "header" |
 | L-5 | Spacing follows the tile card (56 px title row, 42 px features, 36 px beside the title, 12 px between features). | features.html "heights", real Home Assistant |
 | L-6 | Home Assistant's features inside a Console card get one channel each, fitted to the 42 px controls. | card.html "console, Home Assistant features inside" |
 

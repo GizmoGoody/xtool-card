@@ -213,6 +213,10 @@
     const lastOption = () => fieldOf(editor.shadowRoot.getElementById("form"), "last_full_width");
     check("editor", lastOption()?.label === "Last feature full width" && form.data.features_options.last_full_width === true,
       "Last feature full width is offered, on by default");
+    check("editor", fieldOf(form, "title_row")?.label === "Features in title row" && form.data.features_options.title_row === false, "Features in title row is offered, off by default");
+    changeForm(form, { features_options: { title_row: true } });
+    check("editor", same(fired.features_options, { title_row: true }), "turned on, it is saved");
+    changeForm(form, { features_options: { title_row: false } });
     changeForm(form, { features_options: { last_full_width: false } });
     check("editor", same(fired.features_options, { last_full_width: false }), "turned off, it is saved");
     changeForm(form, { features_options: { last_full_width: true } });

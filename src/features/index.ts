@@ -16,6 +16,9 @@ export const featureOf = (feature: unknown): typeof XtoolElement | undefined => 
   return type.startsWith("custom:") ? FEATURES[type.slice("custom:".length)] : undefined;
 };
 
+/** Whether a feature fits beside the title, in one row: every one but the camera's picture. */
+export const fitsBesideTitle = (feature: unknown): boolean => featureOf(feature) !== (XtoolCameras as typeof XtoolElement);
+
 /** Check the settings of each of the card's features; a wrong option or value throws, naming what it can be. */
 export function checkFeatures(features: unknown): void {
   if (Array.isArray(features)) features.forEach((feature: Config, i) => featureOf(feature)?.check(feature, `features[${i}]`));
