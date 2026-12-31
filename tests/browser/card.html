@@ -319,7 +319,7 @@
     const lightDisabled = lightKey && getComputedStyle(lightKey).getPropertyValue("--disabled-text-color").trim();
     check("styles", lightDisabled === "rgba(0, 0, 0, .38)" || lightDisabled === "rgba(0,0,0,.38)" || lightDisabled === "rgba(0, 0, 0, 0.38)",
       `the light style's disabled text is dark, whatever the theme's (${lightDisabled})`);
-    check("defaults", defaultCard.shadowRoot.querySelectorAll(".area.console").length > 0 && deep(defaultCard, "xtool-job")[0]?.hasAttribute("xtool-console"),
+    check("defaults", defaultCard.shadowRoot.querySelectorAll(".area.console").length > 0 && deep(defaultCard, "xtool-job")[0]?.hasAttribute("console-keys"),
       "features style: Console");
 
     // Styles
@@ -396,7 +396,7 @@
     check("f2_ultra_uv, flat", keys > 0 && styles.flat.shadowRoot.querySelectorAll(".area.flat").length === keys,
       `a flat patch behind each button shown (${keys})`);
     check("f2_ultra_uv, flat", styles.flat.shadowRoot.querySelector("hui-tile-card").classList.contains("solid"), "the buttons get a solid backing");
-    check("p2, console", deep(styles.console, "xtool-job, xtool-controls").every((el) => el.hasAttribute("xtool-console")),
+    check("p2, console", deep(styles.console, "xtool-job, xtool-controls").every((el) => el.hasAttribute("console-keys")),
       "the buttons are keys");
     check("p2, console", deep(styles.console, "ha-control-switch").every((el) => el.hasAttribute("xtool-slide")), "the toggle is a slide");
     check("p2, console", !styles.console.shadowRoot.getElementById("stripe"), "no line below the title row");
@@ -702,6 +702,21 @@
     check("layout, core", !itemsOf(layouts.odd).some((item) => item.style.gridRow || item.style.gridColumn),
       "without a camera and with the defaults, Home Assistant's grid is left as it is");
     check("grid", camera.getCardSize() === 7, `the camera counts as five rows (${camera.getCardSize()})`);
+
+    // In each feature, one color for icons and text, on or off, which reads on every filled key
+    const inked = [];
+    for (const [name, card] of [["F2 Ultra UV", layouts.f2Max], ["P2", layouts.p2Max], ["no style", layouts.f2Plain]]) {
+      for (const feature of deep(card, "xtool-job, xtool-controls, xtool-configuration, xtool-safety, xtool-lights, xtool-overlays")) {
+        const keys = [...feature.shadowRoot.querySelectorAll(".key:not(:disabled), .field.readout:not(.disabled)")].filter((key) => key.offsetWidth);
+        const inks = new Set(keys.flatMap((key) => [key, ...key.querySelectorAll("ha-state-icon, ha-icon, span")]).map((el) => getComputedStyle(el).color));
+        const filled = keys.filter((key) => key.matches('[aria-pressed="true"], [data-filled]'));
+        const low = filled.map((key) => contrast(getComputedStyle(key).color, getComputedStyle(key, "::before").backgroundColor)).filter((ratio) => !(ratio >= 4.45));
+        inked.push({ where: `${name} ${feature.localName}`, colors: inks.size, filled: filled.length, low });
+      }
+    }
+    const badInk = inked.filter(({ colors, low }) => colors > 1 || low.length);
+    check("key colors", inked.reduce((sum, { filled }) => sum + filled, 0) > 4 && !badInk.length,
+      `one color for icons and text in each feature, readable on every filled key (${badInk.length ? JSON.stringify(badInk) : `${inked.length} features`})`);
 
     // One channel for each Home Assistant control inside the card's features
     const channels = [...haInside.shadowRoot.querySelectorAll(".area.console")];

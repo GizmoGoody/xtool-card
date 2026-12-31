@@ -14,7 +14,8 @@ export interface Item {
   color?: string;
   direction?: string;
   pressed?: boolean;
-  fill?: boolean;
+  /** Filled in its color whether it is on or not: a safety warning. */
+  filled?: boolean;
   disabled?: boolean;
   readout?: boolean;
   alwaysText?: boolean;
@@ -108,7 +109,7 @@ function switchKey(feature: KeyHost, control: Control, entityId: string, moment:
     const unsafe = problem === "on" ? on : problem === "off" ? state === "off" : false;
     return {
       ...base, label: `${base.label}: ${on ? words[0] : state === "off" ? words[1] : stateObj ? moment.hass.formatEntityState(stateObj) : "unknown"}`,
-      color: !known ? undefined : unsafe ? moment.config?.disabled_color ?? DISABLED_COLOR : undefined, pressed: on, fill: unsafe,
+      color: !known ? undefined : unsafe ? moment.config?.disabled_color ?? DISABLED_COLOR : undefined, pressed: on, filled: unsafe,
       disabled: disabled || !known, action,
       readout: control.kind === "display",
     };

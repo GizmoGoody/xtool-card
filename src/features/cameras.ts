@@ -594,13 +594,13 @@ export class XtoolCameras extends XtoolFeature {
 
   protected override render(): TemplateResult {
     const buttons = this._buttons();
-    const colors = this._prepare(buttons);
+    this._prepare(buttons);
     hideFeature(this, this._device.cameras.length === 0);
     // The keys, kept to be shown with the inputs in the order chosen (see _layout)
-    const key = JSON.stringify([buttons.map(({ action, entities, ...b }) => (b.field ? { field: b.field } : b)), colors, this._display()]);
+    const key = JSON.stringify([buttons.map(({ action, entities, ...b }) => (b.field ? { field: b.field } : b)), this._display()]);
     if (key !== this._keysKey) {
       this._keysKey = key;
-      this._keyItems = buttons.map((b, i) => (b.field ? this._group(b.field).el : this._keyElement(b, colors[i])));
+      this._keyItems = buttons.map((b) => (b.field ? this._group(b.field).el : this._keyElement(b)));
     }
     for (const b of buttons) if (b.field) this._group(b.field).update(b);
     return html`${this._shot}<div class="row sections" role="group" aria-label=${this._type.label}></div>`;
@@ -613,12 +613,13 @@ export class XtoolCameras extends XtoolFeature {
       icon.stateObj = this._hass!.states[icon.dataset.entity!];
     }
     this._layout();
+    this.fillKeys();
   }
 
   /** A key as an element of its own, to be placed in a cell. */
-  private _keyElement(b: Item, color: string | null): Element {
+  private _keyElement(b: Item): Element {
     const holder = document.createElement("div");
-    render(this._button(b, color), holder);
+    render(this._button(b), holder);
     return holder.firstElementChild!;
   }
 

@@ -76,5 +76,6 @@ export class XtoolLights extends XtoolFeature {
     hideFeature(this, items.length === 0);
     showSlides(box, items);
     this._fitter.fit([box]);
+    this.fillKeys();
   }
 }

@@ -12,7 +12,7 @@ import {
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
 import { lightOf, phaseOf, type Profile } from "../machine/models";
-import { colorsChanged } from "../features/base";
+import type { XtoolFeature } from "../features/base";
 import { TARGETS } from "../features/field";
 import { checkFeatures, FEATURE_TAGS } from "../features";
 import { XtoolControls, XtoolJob } from "../features/keyed";
@@ -185,7 +185,8 @@ export class XtoolCard extends LitElement {
     const before = this._hass;
     this._hass = hass;
     if (!this._config) return;
-    if (before?.themes !== hass.themes) colorsChanged();
+    // Another theme: its colors are on the page once Home Assistant has set them
+    if (before && before.themes !== hass.themes) setTimeout(() => this._fillKeys(), 0);
     // The model's style, when none is chosen, can be known only now
     const style = styleOf(this._config, hass);
     const restyled = style !== this._style;
@@ -686,6 +687,12 @@ export class XtoolCard extends LitElement {
       this._styleWindowText(look);
     }
     this._settle();
+    this._fillKeys();
+  }
+
+  /** The features' filled keys again, for the text color the style or the theme gives them now. */
+  private _fillKeys(): void {
+    for (const el of findAllDeep(this._tile?.shadowRoot, FEATURE_TAGS.join(", "))) (el as Partial<XtoolFeature>).fillKeys?.();
   }
 
   /** Lay out what the tile card's own layout decides: run again as it settles (see _drawAreas). */
@@ -872,7 +879,7 @@ export class XtoolCard extends LitElement {
   private _styleControls(keys: boolean): void {
     const root = this._tile?.shadowRoot;
     if (!root) return;
-    for (const el of findAllDeep(root, FEATURE_TAGS.join(", "))) el.toggleAttribute("xtool-console", keys);
+    for (const el of findAllDeep(root, FEATURE_TAGS.join(", "))) el.toggleAttribute("console-keys", keys);
     for (const el of findAllDeep(root, "ha-control-switch")) styleHaControl(el, keys);
   }
 
