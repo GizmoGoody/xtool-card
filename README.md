@@ -50,7 +50,7 @@ The card is published only as pre-releases, so turn on pre-releases for it befor
    1. Go to **Settings** → **Devices & services** → **Marketplace**, and open the **xTool card** device.
    2. The **Pre-release** switch is disabled at first. Under **Controls**, select **+1 entity not shown**, select **Pre-release**, select the gear icon, turn on **Enabled**, and select **Update**.
    3. Wait about 30 seconds for Home Assistant to enable it, then turn the **Pre-release** switch on.
-4. Go back to **Settings** → **Marketplace**, open **xTool card**, and select **Install**. Check that the version is the latest pre-release (for example 0.1.0-alpha.13), then select **Install** again in the dialog.
+4. Go back to **Settings** → **Marketplace**, open **xTool card**, and select **Install**. Check that the version is the latest pre-release (for example 0.1.0-alpha.14), then select **Install** again in the dialog.
 5. Reload the browser page (in the Companion app, pull down to refresh).
 
 The Marketplace adds the card to **Settings** → **Dashboards** → **Resources** for you. To add the card, edit a dashboard, select **Add card**, and search for **xTool**.
@@ -226,7 +226,7 @@ npm run test:browser # browser tests (tests/browser), on the built card
 
 The browser tests load the card in a headless browser, with the shared package's stand-ins for the parts of Home Assistant's frontend it uses, and an F2 Ultra UV and a P2. They need Python and Chrome, Chromium or Edge; set `CHROME` to the browser's path when it is not found. [tests/SPEC.md](tests/SPEC.md) lists the behaviors they check. `tests/ui` has the tests in a real Home Assistant with stand-ins for the lasers, which GitHub Actions runs.
 
-GitHub Actions runs every check on each push. Pushing a tag, `v` and the version in `package.json` (such as `v0.1.0-alpha.13`), publishes an alpha pre-release.
+GitHub Actions runs every check on each push. Pushing a tag, `v` and the version in `package.json` (such as `v0.1.0-alpha.14`), publishes an alpha pre-release.
 
 ## License
 
