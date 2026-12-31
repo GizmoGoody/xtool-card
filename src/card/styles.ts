@@ -32,7 +32,7 @@ export const cardStyles = css`
   #window::after { content: ""; position: absolute; inset: 0; background: var(--xtool-gloss); }
   /* A machine that is off: its window dims a little, so it still reads in its own color; the body does not */
   #window { transition: filter 400ms ease-in-out; }
-  .off:not(.plain) #window { filter: brightness(.8) saturate(.9); }
+  .off:not(.plain) #window { filter: var(--xtool-dim); }
   .styled #body { background: var(--xtool-body); }
   .styled #window { background: var(--xtool-glass); box-shadow: var(--xtool-edge); }
   .styled::after {
