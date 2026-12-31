@@ -16,7 +16,7 @@
     const card = await show(config);
     const name = await until(() => textOf(tileOf(card).shadowRoot.querySelector("ha-tile-info")), "the tile card's name");
     expect(name.includes("F2 Ultra UV"), `the name is not the device's (${name})`);
-    await until(() => deep(tileOf(card), "ha-tile-icon img")[0]?.src.startsWith("data:image/svg"), "the state picture in place of the icon");
+    await until(() => deep(deep(tileOf(card), "ha-tile-icon")[0], "img")[0]?.src.startsWith("data:image/svg"), "the state picture in place of the icon");
   });
 
   test("C-1 views: expanded at load shows every feature", async () => {
@@ -88,7 +88,8 @@
   gallery(() => [
     { name: "theme, F2 Ultra UV", config: { ...f2Full, style: { model: "none" } } },
     { name: "F2 Ultra UV", config: f2Full },
-    { name: "F2 Ultra UV, names", config: { ...f2Full, features: f2Full.features.slice(0, 4).map((feature) => ({ ...feature, show: "both" })) } },
+    // Icons and names, one feature on each card so that the names have room
+    ...["controls", "safety"].map((name) => ({ name: `F2 Ultra UV, names, ${name}`, config: { entity: f2, features: [{ type: `custom:xtool-${name}`, show: "both" }] } })),
     { name: "theme, P2, processing", config: { ...p2Full, style: { model: "none" } } },
     { name: "P2, processing", config: p2Full },
     { name: "P2, flat", config: { ...p2Full, features_options: { style: "flat" } } },
