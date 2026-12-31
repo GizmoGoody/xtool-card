@@ -1,13 +1,12 @@
-# Publishes every push to main as a new alpha pre-release, once
-# the CI checks pass, so the Marketplace (with the repository's Pre-release
-# switch on) offers it as an update. The Marketplace only sees a new version
-# when a new release tag is published, so each push gets its own tag:
-# v0.1.0-alpha.<run number + 1> (alpha.1 was published by hand).
+# Publishes an alpha pre-release when its tag is pushed (v0.1.0-alpha.N),
+# once the CI checks pass, so the Marketplace (with the repository's
+# Pre-release switch on) offers it as an update. Pushes to main alone run
+# the checks and publish nothing. The tag is "v" and package.json's version.
 name: Alpha pre-release
 
 on:
   push:
-    branches: [main]
+    tags: ["v*-alpha.*"]
 
 permissions:
   contents: write
@@ -25,25 +24,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
           node-version: 22
 
       - name: Build
-        id: build
         run: |
-          version="0.1.0-alpha.$((GITHUB_RUN_NUMBER + 1))"
-          npm install --no-audit --no-fund
-          VERSION="${version}" npm run build
+          version="$(node -p 'require("./package.json").version')"
+          test "v${version}" = "${GITHUB_REF_NAME}"
+          npm ci --no-audit --no-fund
+          npm run build
           grep -q "${version}" dist/xtool-card.js
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
+      # The notes: every commit since the alpha before
       - name: Publish the pre-release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.build.outputs.version }}
         run: |
-          git log -1 --format=%B > notes.md
-          gh release create "v${VERSION}" dist/xtool-card.js \
-            --target "${GITHUB_SHA}" --prerelease --title "v${VERSION}" --notes-file notes.md
+          previous="$(git describe --tags --abbrev=0 --match 'v*-alpha.*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          git log --no-merges --format='- %s' ${previous:+"${previous}..${GITHUB_REF_NAME}"} > notes.md
+          gh release create "${GITHUB_REF_NAME}" dist/xtool-card.js \
+            --verify-tag --prerelease --title "${GITHUB_REF_NAME}" --notes-file notes.md
