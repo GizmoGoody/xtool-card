@@ -6,8 +6,9 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { CARD_TYPE, cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
 import {
-  adopt, amongFeatures, boxIn, cardActionFrom, CardMemory, featurePlaces, featureRadius, featuresIn, findAllDeep, findDeep, groupOf, InnerTile, nextView,
-  sameValues, sheetOf, showsConnection, StatesProvider, statesWith, VIEWS, type Config, type HassEntity, type HomeAssistant, type TileCard, type View,
+  adopt, amongFeatures, boxIn, cardActionFrom, CardMemory, featurePlaces, featureRadius, featuresIn, findAllDeep, findDeep, groupOf, iconBadge, iconBadgeStyles, InnerTile,
+  nextView, placeIconBadges, sameValues, sheetOf, showsConnection, StatesProvider, statesWith, VIEWS, type BadgeSurface, type Config, type HassEntity,
+  type HomeAssistant, type IconBadge, type TileCard, type View,
 } from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
@@ -32,8 +33,6 @@ interface Job {
   taskTime: number;
   profile: Profile;
 }
-
-interface Badge { icon?: string; stateObj?: HassEntity; color: string; label: string }
 
 /**
  * Home Assistant's own toggle feature, in Console: a slide with a beveled
@@ -78,7 +77,7 @@ let lightSheet: CSSStyleSheet | undefined;
 let plainSheet: CSSStyleSheet | undefined;
 
 export class XtoolCard extends LitElement {
-  static override styles = cardStyles;
+  static override styles = [cardStyles, iconBadgeStyles];
 
   private _config?: Config;
   // The style shown: the one chosen, or the laser model's once Home Assistant is known
@@ -296,13 +295,16 @@ export class XtoolCard extends LitElement {
     const noted = !!this._preview && compactEmpty(this._config);
     this.toggleAttribute("noted", noted);
     if (noted) loadAlert();
+    const ready = !!this._hass && !!this._job;
+    // What is behind the badges, for their halo: the theme's card, or the style's body
+    const surface = (TONE[this._style] ?? "theme") as BadgeSurface;
     return html`${noted ? html`<ha-alert alert-type="info">${COMPACT_NOTE}</ha-alert>` : nothing}
       <div class="frame" @pointerdown=${this._pointerDown} @ll-custom=${this._interaction}>
         <div class="clip under"><div id="body"></div><div id="window"></div><div id="areas"></div></div>
         ${this._tile ?? nothing}
         <div class="clip over"><div id="edge"><div class="sweep"></div></div><span id="pct"></span></div>
-        <span class="badge status" role="img"><ha-state-icon aria-hidden="true"></ha-state-icon></span>
-        <span class="badge connection" role="img"><ha-state-icon aria-hidden="true"></ha-state-icon></span>
+        ${iconBadge("attention", ready ? this._statusBadge() : undefined, surface)}
+        ${iconBadge("connection", ready ? this._connectionBadge() : undefined, surface)}
       </div>`;
   }
 
@@ -312,7 +314,7 @@ export class XtoolCard extends LitElement {
 
   protected override updated(): void {
     this._frame?.classList.toggle("off", this._job?.phase === "off");
-    this._updateBadges();
+    this._placeBadges();
     this._updateLight();
     this._updateEdge();
     this._layout();
@@ -459,7 +461,7 @@ export class XtoolCard extends LitElement {
    * What the status badge shows, or undefined: the first of the chosen
    * statuses, in the order chosen, that applies.
    */
-  private _statusBadgeNow(): Badge | undefined {
+  private _statusBadge(): IconBadge | undefined {
     const hass = this._hass!, id = this._config!.entity;
     const chosen: string[] = badgeOptions(this._config, hass).status;
     const { roles } = deviceOf(hass, id);
@@ -486,7 +488,7 @@ export class XtoolCard extends LitElement {
     };
     for (const option of chosen) {
       const hit = (options[option] ?? []).find(([applies]) => applies);
-      if (hit) return { icon: hit[1].icon, stateObj: hit[1].entity ? hass.states[hit[1].entity] : undefined, color: hit[2], label: hit[3] };
+      if (hit) return { ...(hit[1].entity ? { entity: { hass, stateObj: hass.states[hit[1].entity] } } : { icon: hit[1].icon }), color: hit[2], label: hit[3] };
     }
     return undefined;
   }
@@ -496,7 +498,7 @@ export class XtoolCard extends LitElement {
    * Status entity is, otherwise how Home Assistant reaches the laser (its
    * Connection sensor), in the enabled color.
    */
-  private _connectionBadgeNow(): Badge | undefined {
+  private _connectionBadge(): IconBadge | undefined {
     const option = badgeOptions(this._config).connection;
     if (option === false) return undefined;
     const hass = this._hass!, id = this._config!.entity;
@@ -506,43 +508,12 @@ export class XtoolCard extends LitElement {
     // The Connection sensor's own icon (Ethernet, Wi-Fi, USB), as Home Assistant shows it
     const stateObj = hass.states[deviceOf(hass, id).roles.connection];
     if (!stateObj || ["unknown", "unavailable"].includes(stateObj.state)) return undefined;
-    return { stateObj, color: ENABLED, label: `Connection: ${hass.formatEntityState(stateObj)}` };
+    return { entity: { hass, stateObj }, color: ENABLED, label: `Connection: ${hass.formatEntityState(stateObj)}` };
   }
 
-  private _updateBadges(): void {
-    const ready = this._hass && this._job;
-    const status = this._showBadge(this._part(".badge.status"), ready ? this._statusBadgeNow() : undefined);
-    const connection = this._showBadge(this._part(".badge.connection"), ready ? this._connectionBadgeNow() : undefined);
-    if (status || connection) this._placeBadges();
-  }
-
-  /** Show a badge (or hide it, for none); whether it shows. */
-  private _showBadge(el: HTMLElement, badge?: Badge): boolean {
-    el.classList.toggle("on", !!badge);
-    if (!badge) {
-      el.removeAttribute("aria-label");
-      el.title = "";
-      return false;
-    }
-    el.style.background = badge.color;
-    // Home Assistant's state icon: the entity's own icon, or the icon given
-    const icon = el.querySelector("ha-state-icon") as HTMLElement & Config;
-    if (icon.hass !== this._hass) icon.hass = this._hass;
-    if (icon.stateObj !== badge.stateObj) icon.stateObj = badge.stateObj;
-    if (icon.icon !== badge.icon) icon.icon = badge.icon;
-    el.title = badge.label;
-    el.setAttribute("aria-label", badge.label);
-    return true;
-  }
-
-  private get _badgesShown(): boolean {
-    return !!this.renderRoot?.querySelector(".badge.on");
-  }
-
-  // The badges sit tucked in from the picture's edge, on a circle at
-  // BADGE_RING of its radius: the status badge up and to the right, the
-  // connection badge down and to the right
+  // The badges sit tucked in from the picture's edge, on a circle at BADGE_RING of its radius
   private _placeBadges(): void {
+    if (!this.renderRoot?.querySelector(".icon-badge")) return;
     const icon = this._tile?.shadowRoot?.querySelector("ha-tile-icon");
     if (!icon) {
       if (this._tile && !this._badgeRetry) {
@@ -554,17 +525,7 @@ export class XtoolCard extends LitElement {
       }
       return;
     }
-    const frameEl = this._frame!;
-    const frame = frameEl.getBoundingClientRect(), box = icon.getBoundingClientRect();
-    if (!box.width) return;
-    const scale = frame.width / frameEl.offsetWidth || 1;
-    const r = box.width / 2 / scale;
-    const cx = (box.left - frame.left) / scale + r, cy = (box.top - frame.top) / scale + r;
-    const ring = r * BADGE_RING;
-    const status = this._part(".badge.status"), connection = this._part(".badge.connection");
-    status.style.left = connection.style.left = `${cx + ring * .7071}px`;
-    status.style.top = `${cy - ring * .7071}px`;
-    connection.style.top = `${cy + ring * .7071}px`;
+    placeIconBadges(this._frame!, icon, BADGE_RING);
   }
 
   /** The machine's status light, as a ring around the state picture. */
@@ -702,7 +663,7 @@ export class XtoolCard extends LitElement {
     this._clampCorners();
     this._drawWindow();
     this._drawAreas();
-    if (this._badgesShown) this._placeBadges();
+    this._placeBadges();
   }
 
   /**
