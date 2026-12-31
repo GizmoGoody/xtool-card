@@ -5,7 +5,7 @@
 // hiding the features with a tap.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
-import { adopt, boxIn, featurePlaces, featureRadius, findAllDeep, findDeep, sameValues, sheetOf, StatesProvider, statesWith, type Config, type HassEntity, type HomeAssistant } from "@gizmogoody/card-package";
+import { adopt, boxIn, featurePlaces, featureRadius, findAllDeep, findDeep, InnerTile, sameValues, sheetOf, StatesProvider, statesWith, type Config, type HassEntity, type HomeAssistant, type TileCard } from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
 import { lightOf, phaseOf, type Profile } from "../machine/models";
@@ -20,11 +20,6 @@ import {
 } from "./options";
 import { reducedMotion, statePicture } from "./picture";
 import { cardStyles, HA_CONTROL_SHEET, LIGHT_SHEET } from "./styles";
-
-type Tile = HTMLElement & {
-  setConfig(config: Config): void; hass?: HomeAssistant; preview?: boolean; layout?: string;
-  getGridOptions?(): Config; updateComplete?: Promise<unknown>;
-};
 
 interface Job {
   phase: string;
@@ -90,7 +85,15 @@ export class XtoolCard extends LitElement {
   private _ownConfig?: Config;
   private _config?: Config;
   private _hass?: HomeAssistant;
-  private _tile?: Tile;
+  // The tile card inside the card: once it is there, it gets the card's class and hass
+  private _innerTile = new InnerTile(() => {
+    this._tile!.classList.add("tile");
+    if (this._hass) this._setTileHass(this._hass);
+    this._refresh();
+  });
+  private get _tile(): TileCard | undefined {
+    return this._innerTile.element;
+  }
   private _open = false;
   private _wasOff?: boolean;
   private _preview?: boolean;
@@ -156,19 +159,7 @@ export class XtoolCard extends LitElement {
     this._open = config.collapsible === false ? true
       : this._preview ? PREVIEW_OPEN.get(config.entity) ?? true : this._storedOpen() ?? config.expanded_at_load === true;
     this._wasOff = undefined;
-    const tile = innerTileConfig(this._config, this._open, this._hass);
-    if (this._tile) {
-      this._tile.setConfig(tile);
-    } else if (customElements.get("hui-tile-card")) {
-      this._createTile(tile);
-    } else {
-      // The tile card is loaded on demand; the card helpers load it
-      window.loadCardHelpers?.().then(async (helpers) => {
-        helpers.createCardElement({ type: "tile", entity: tile.entity });
-        await customElements.whenDefined("hui-tile-card");
-        if (!this._tile && this._config) this._createTile(innerTileConfig(this._config, this._open, this._hass));
-      });
-    }
+    this._configureTile();
     this._picture = undefined;
     // Everything is shown anew for the new configuration
     const hass = this._hass;
@@ -177,22 +168,15 @@ export class XtoolCard extends LitElement {
     this._refresh();
   }
 
-  private _createTile(config: Config): void {
-    const tile = document.createElement("hui-tile-card") as Tile;
-    tile.classList.add("tile");
-    tile.setConfig(config);
-    if (this._preview !== undefined) tile.preview = this._preview;
-    if (this._layoutValue !== undefined) tile.layout = this._layoutValue;
-    this._tile = tile;
-    if (this._hass) this._setTileHass(this._hass);
-    this._refresh();
+  private _configureTile(): void {
+    this._innerTile.configure(innerTileConfig(this._config!, this._open, this._hass));
   }
 
   /** The tile card gets the changed hass, and so does the states context inside the card. */
   private _setTileHass(hass: HomeAssistant): void {
     const inner = this._innerHass(hass);
     this._statesProvider.states = inner.states;
-    this._tile!.hass = inner;
+    this._innerTile.hass = inner;
   }
 
   set hass(hass: HomeAssistant) {
@@ -211,7 +195,7 @@ export class XtoolCard extends LitElement {
     }
     // The default State content follows the laser's entities
     const content = JSON.stringify(tileConfig(this._config, hass).state_content);
-    if (this._tile && content !== this._content) this._tile.setConfig(innerTileConfig(this._config, this._open, hass));
+    if (content !== this._content) this._configureTile();
     this._content = content;
     this._job = this._jobState(hass);
     this._followPower(this._job.phase === "off");
@@ -237,7 +221,7 @@ export class XtoolCard extends LitElement {
   set preview(value: boolean) {
     const was = this._preview;
     this._preview = value;
-    if (this._tile) this._tile.preview = value;
+    this._innerTile.preview = value;
     if (!this._config || this._config.collapsible === false || !value === !was) return;
     this._setOpen(value ? PREVIEW_OPEN.get(this._config.entity) ?? true : this._dashboardOpen(), false);
   }
@@ -248,7 +232,7 @@ export class XtoolCard extends LitElement {
 
   set layout(value: string) {
     this._layoutValue = value;
-    if (this._tile) this._tile.layout = value;
+    this._innerTile.layout = value;
   }
 
   get layout(): string | undefined {
@@ -387,7 +371,7 @@ export class XtoolCard extends LitElement {
     } catch {
       // Storage can be unavailable (private windows); the card still works
     }
-    if (this._tile) this._tile.setConfig(innerTileConfig(this._config!, open, this._hass));
+    this._configureTile();
     this._areasKey = undefined;
     this._layout();
   }
