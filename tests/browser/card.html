@@ -591,14 +591,14 @@
     check("off, p2", getComputedStyle(offStyled.shadowRoot.getElementById("body")).filter === "none" && getComputedStyle(offFrame).opacity === "1",
       "the body and the card do not");
     check("off, p2", !frame(styles.f2UltraUv).classList.contains("off"), "a machine that is on is not darkened");
-    // Dimmed a little, the same in every style: the F2 Ultra UV's window still reads orange, not brown
+    // Dimmed a little, plexi less than a lid: the F2 Ultra UV's window still reads orange, not brown
     const dimOf = (card) => getComputedStyle(card.shadowRoot.getElementById("window")).filter;
-    const orange = [0xf5, 0xa2, 0x1a].map((c) => c * 0.8);
+    const orange = [0xf5, 0xa2, 0x1a].map((c) => c * 0.92);
     const grey = orange.reduce((a, b) => a + b) / 3;
-    const dimmed = orange.map((c) => grey + (c - grey) * 0.9);
+    const dimmed = orange.map((c) => grey + (c - grey) * 0.75);
     check("off, f2_ultra_uv", dimOf(offOrange) === "brightness(0.92) saturate(0.75)" && dimOf(offStyled) === "brightness(0.8) saturate(0.9)"
       && dimmed[0] > 180 && dimmed[0] - dimmed[2] > 150,
-      `the window dims only slightly, as in the other style (${dimOf(offOrange)}: the top of the glass ${dimmed.map(Math.round).join(", ")})`);
+      `the window dims only slightly, less than a dark lid (${dimOf(offOrange)}: the top of the glass ${dimmed.map(Math.round).join(", ")})`);
 
     // No dividers between features side by side
     check("no style", getComputedStyle(inner(styles.plain)).getPropertyValue("--ha-card-feature-divider").trim() === "none",
