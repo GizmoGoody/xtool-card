@@ -4,7 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { CARD_TYPE, cssColor, FEATURE_EDITOR_TYPE } from "../const";
 import {
-  checkGroup, entityName, faceOf, fillKeys, hideFeature, inCompact, minimalGroup, setCompact, showField, showOption, SHOWS, type Config, type FeatureContext, type HomeAssistant,
+  checkGroup, contrastOf, entityName, faceOf, fillKeys, hideFeature, inCompact, minimalGroup, setCompact, showField, showOption, SHOWS, type Config, type FeatureContext, type HomeAssistant,
   type OptionGroup,
 } from "@gizmogoody/card-package";
 import { categoryOf, controlOf, CONTROLS, present, resolved, type Control, type Moment } from "../machine/controls";
@@ -20,6 +20,9 @@ const displayOf = (config: Config | undefined, fallback: string): string => (SHO
 
 /** What a key shows with Show (display): its icon (its entity's, or its own), its text, or both. */
 const showsOf = (b: Item, display: string) => faceOf(display, b.entity || b.icon, { named: !!b.text, alwaysNamed: b.alwaysText });
+
+/** Whether a text color is a dark one. */
+const isDark = (color: string): boolean => (contrastOf(color, "#000000") ?? 21) < 4.5;
 
 /** The xTool card a feature is in, if any. */
 export function cardOf(el: Element): (HTMLElement & { config?: Config }) | undefined {
@@ -379,9 +382,12 @@ export class XtoolFeature extends XtoolElement {
     this.fillKeys();
   }
 
-  /** The filled keys' colors, adjusted where the feature's one text color needs it. The card asks again when its style changes that color. */
+  /** The filled keys' colors: white icons and text, or dark ones on a light color. The card asks again when the theme or its style changes. */
   fillKeys(): void {
     fillKeys(this.renderRoot, "::before");
+    // A dark style's text shadow is for light text: under dark text, it would only blur it
+    for (const key of this.renderRoot.querySelectorAll<HTMLElement>(".key, .field.readout"))
+      key.style.textShadow = key.matches('[aria-pressed="true"], [data-filled]') && isDark(key.style.getPropertyValue("--key-text")) ? "none" : "";
   }
 
   /** Whether the feature has nothing to show (see hideFeature). */

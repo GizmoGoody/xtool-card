@@ -93,7 +93,7 @@ The card adds these options. A name with a dot is an option in a group (`style:`
 | `style.model` | string | The laser's own model | The xTool style, by its id (see [xTool Machine Colors](https://gizmogoody.github.io/xtool-card/colorways.html)), or `none` to follow your theme. |
 | `style.reflections` | number | `4242` | Where the reflections fall on a styled card's window. **Randomize reflections** in the editor picks a new one. |
 | `features_options.style` | `match`, `flat`, `console` | `console` | How the features sit on a styled card: on the body, on a plain patch of the body's color, or in a channel pressed into the body. |
-| `features_options.enabled_color` | color | `info` | The color of keys that are on, and of sliders. Job keys and safety warnings keep their own colors. |
+| `features_options.enabled_color` | color | `info` | The color of keys that are on, and of sliders. Job keys and safety warnings keep their own colors. The icon and text on a filled key are white, or dark on a yellow, orange or pale color. |
 | `features_options.title_row` | boolean | `false` | The first feature sits beside the title when it fits there, also in the collapsed view. Off, every feature sits below the title in two columns. |
 | `features_options.last_full_width` | boolean | `true` | A last feature alone in its row stretches across both columns. |
 | `badges.status` | list | `alarm`, `safety_key`, `lid`, `safety_checks` | The badge at the top right of the picture. When several apply, the first in the list shows. Also offered: `firmware`. Only the ones the laser has are used. |
