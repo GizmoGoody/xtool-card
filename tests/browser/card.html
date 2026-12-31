@@ -295,9 +295,12 @@
     check("badge order", badge(badges.keyFirst).title === "Safety key removed", "safety key listed first: the safety key shows, though the alarm is also on");
     check("badge order", badge(badges.firstApplies).title === "Safety key removed", "the first listed that applies shows");
     check("fire warning", on(pictures.fire) && badge(pictures.fire).title === "Fire warning", "the fire badge comes first");
-    const icon = badges.key.shadowRoot.querySelector("hui-tile-card").shadowRoot.querySelector("ha-tile-icon").getBoundingClientRect();
-    const b = badge(badges.key).getBoundingClientRect();
-    check("safety key out", Math.abs(b.left + b.width / 2 - (icon.left + icon.width * (.5 + .5 * 16.7 / 20 * .7071))) < 1, `the badge sits tucked in from the picture's edge (${b.left}, ${b.width}; ${icon.left}, ${icon.width}; ${badge(badges.key).style.cssText})`);
+    const icon = badges.key.shadowRoot.querySelector("hui-tile-card").shadowRoot.querySelector("ha-tile-icon");
+    const b = badge(badges.key).getBoundingClientRect(), box = icon.getBoundingClientRect();
+    // The picture, without the padding Home Assistant adds for a larger tap area
+    const radius = (box.width - 2 * parseFloat(getComputedStyle(icon).paddingLeft)) / 2;
+    const away = [b.left + b.width / 2 - (box.left + box.width / 2), box.top + box.height / 2 - (b.top + b.height / 2)];
+    check("safety key out", away.every((d) => Math.abs(d - radius * 16.7 / 20 * .7071) < 1), `the badge sits tucked in from the picture's edge (${away})`);
 
     // Progress edge
     const edge = (card) => card.shadowRoot.getElementById("edge");
