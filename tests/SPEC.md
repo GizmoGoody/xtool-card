@@ -43,18 +43,19 @@ They also find a few parts by their class names:
 | K-5 | A card whose laser has no style option set takes the laser model's style. A new card from the picker has the Job and Controls features, or Controls alone on a laser without a Start key. | card.html "defaults", editor.html "new card" |
 | K-6 | The card counts as the tile card's rows in a sections grid, with auto rows and the tile card's columns. The camera counts as five rows. | card.html "grid" |
 | K-8 | Changing the features draws each one as itself, in its place, without a reload of the page. | card.html "features changed" |
-| K-7 | A wrong option or value is refused with a message that names it and what it can be, in every group (`style`, `features_options`, `badges`, `overlay_styles`) and for `status_light`. | editor.html "card" |
+| K-7 | A wrong option or value is refused with a message that names it and what it can be, in every group (`style`, `features_options`, `badges`, `views`, `overlay_styles`), for `status_light` and for an interaction's view action. | editor.html "card" |
 | B-1 | The console badge is the shared package's: 🔦 xTool card, by GizmoGoody, with the Discussions link. | feedback.html B-1 |
 | N-1 | The card is xTool in the card picker. Feature types are one word, as in their names; the camera feature is Cameras (`custom:xtool-cameras`). Features are named "xTool" and their name. | feedback.html N-1, features.html "lights", "position" |
 
-## Collapsing
+## Views
 | ID | Behavior | Checked in |
 | --- | --- | --- |
-| C-1 | Collapsible is on by default. A tap on the title row shows or hides the features; a tap between the features does nothing. The browser remembers the choice. With Collapsible off, the tile's tap action works as set. | card.html "tap shows or hides the features", "defaults", "f2_ultra_uv, match" |
-| C-2 | Expanded at load is off by default. Collapsed, the first feature stays beside the title, as on a tile card, and the card is one row tall. | card.html "hidden at load", "hidden at load, inline", "collapsed, controls inline", "header" |
-| C-3 | Collapse when powered off and Expand when powered on are on by default. Only a change of power does either. A card that loads while the laser is off is collapsed, and a tap still opens it. | card.html "collapse when off", "expand when powered on", "off at load" |
-| C-4 | The editor's preview starts expanded. Edits and the laser turning off leave it as it is; a tap in the preview collapses it without touching the dashboard's remembered state. | card.html "editor preview" |
+| C-1 | The card has three views: Collapsed, Compact (the features with Show in the compact view on, `views.compact`) and Expanded. Tap shows Compact and double tap Expanded by default, the view shown again collapses the card, and an icon tap has no default. Each interaction can have a view action or a Home Assistant action. A tap between the features changes nothing. The browser remembers the view, for each laser. | card.html "views", editor.html "editor, interactions", "feature, compact" |
+| C-2 | The card loads Collapsed by default (`views.card_load`). Collapsed, the first feature stays beside the title, as on a tile card, and the card is one row tall. | card.html "collapsed at load", "collapsed at load, inline", "collapsed, controls inline", "header" |
+| C-3 | By default the card changes to Compact when the laser turns on (`views.laser_on`) and to Collapsed when it turns off (`views.laser_off`). Only a change of power does either: a job changes nothing. The browser does not remember these. A card that loads while the laser is off shows no more than `views.laser_off`, and an interaction still opens it. | card.html "laser on", "laser off", "off at load" |
+| C-4 | The editor's preview starts Expanded. Edits and the laser turning off leave it as it is; an interaction in the preview does not touch the view the dashboard remembers. | card.html "editor preview" |
 | C-5 | Leaving edit mode returns the card to how the dashboard shows it. | card.html "dashboard edit ends" |
+| C-6 | While the dashboard is edited, a card that can show Compact, with no feature chosen for it, says how to choose one. | card.html "compact note" |
 
 ## Badges, status light and progress edge
 | ID | Behavior | Checked in |
@@ -137,9 +138,9 @@ They also find a few parts by their class names:
 | --- | --- | --- |
 | E-1 | The tile card's own editor is inside, without the entity and icon options. The laser is chosen with a device picker for xTool lasers. | editor.html "editor", "laser" |
 | E-2 | The editor shows the defaults and saves only what differs. The model's style is shown when none is written; None is written for a model with a style. | editor.html "editor", "new card" |
-| E-3 | Wording: no note names a model or camera, none just says the list is in order, no "(in priority order)". Expand when powered on comes before Collapse when powered off. With the features at the bottom, Last feature full width is not offered. | editor.html "editor", "editor notes", features.html "editor notes", feedback.html E-1 |
+| E-3 | Wording: no note names a model or camera, none just says the list is in order, no "(in priority order)". With the features at the bottom, Last feature full width is not offered. | editor.html "editor", "editor notes", features.html "editor notes", feedback.html E-1 |
 | E-4 | Each feature's editor lists the controls the laser has, to choose and order. | features.html "controls, chosen", "job, options", "focus, options", "overlays, options", "position, options" |
-| E-5 | The card's own options are in one section, xTool, with its brand icon, in sections of their own: Style, Features options, Badges (with the status light), Progress edge and Overlay styles. Each menu's help is what the menu is for, then the chosen option's help alone. | editor.html "editor", "editor, help" |
+| E-5 | The card's own options are in one section, xTool, with its brand icon, in sections of their own: Style, Features options, Badges (with the status light), Progress edge, Views and Overlay styles. Each menu's help is what the menu is for, then the chosen option's help alone. | editor.html "editor", "editor, help" |
 
 ## Real Home Assistant
 These cannot be checked with the stand-ins.

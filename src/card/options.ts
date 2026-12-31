@@ -2,8 +2,9 @@
 // from them, and the configuration as the editor saves it.
 import { DOMAIN, ENABLED_COLOR } from "../const";
 import {
-  checkGroup, checkOptions, connectionBadgeOption, domainOf, featuresStyleOption, groupOf, isGroup, minimalOptions, minimalTile, optionsOf, same,
-  type Config, type HomeAssistant, type OptionGroups,
+  cardLoadOption, checkGroup, checkInteractions, checkOptions, connectionBadgeOption, doesAny, domainOf, featuresIn, featuresStyleOption, groupOf,
+  inCompact, isGroup, minimalInteractions, minimalOptions, minimalTile, optionsOf, same, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
+  type Config, type HomeAssistant, type Interactions, type OptionGroups, type View,
 } from "@gizmogoody/card-package";
 import { minimalFeatures } from "../features";
 import { SAFETY_CHECKS } from "../machine/controls";
@@ -116,8 +117,14 @@ export const styleOf = (config: Config | undefined, hass?: HomeAssistant): strin
   groupOf(config, "style").model ?? (hass ? deviceOf(hass, config?.entity).profile.style : "none");
 
 // Options this card adds to the tile card's
-export const OWN_KEYS = ["style", "features_options", "badges", "status_light", "progress_edge", "collapsible", "expanded_at_load",
-  "collapse_when_powered_off", "expand_when_powered_on", "overlay_styles"];
+export const OWN_KEYS = ["style", "features_options", "badges", "status_light", "progress_edge", "views", "overlay_styles"];
+
+// The views the card changes to when the laser turns on (views.laser_on) and off (views.laser_off)
+export const LASER_ON: [string, string][] = [["none", "Do nothing"], ["compact", "Compact"], ["expanded", "Expanded"]];
+export const LASER_OFF: [string, string][] = [["none", "Do nothing"], ["compact", "Compact"], ["collapsed", "Collapsed"]];
+
+/** The card's own actions for the interactions: its views. Tap shows Compact and double tap Expanded by default. */
+export const INTERACTIONS: Interactions = { actions: VIEW_ACTIONS, defaults: VIEW_DEFAULTS };
 
 /**
  * The card's own groups of options: the values each takes, its default, and
@@ -146,17 +153,34 @@ export function cardGroups(hass?: HomeAssistant): OptionGroups {
       },
       connection: connectionBadgeOption,
     },
+    views: {
+      card_load: cardLoadOption,
+      laser_on: { choices: LASER_ON, default: "compact" },
+      laser_off: { choices: LASER_OFF, default: "collapsed" },
+    },
   };
 }
 
 export const styleOptions = (config?: Config, hass?: HomeAssistant): Config => optionsOf(config, "style", cardGroups(hass));
 export const featuresOptions = (config?: Config): Config => optionsOf(config, "features_options", cardGroups());
 export const badgeOptions = (config?: Config, hass?: HomeAssistant): Config => optionsOf(config, "badges", cardGroups(hass));
+export const viewOptions = (config?: Config): Config => optionsOf(config, "views", cardGroups());
+
+/** Whether a tap, or another interaction, can change the card's view. */
+export const viewChanges = (config?: Config): boolean => doesAny(config, Object.keys(VIEW_ACTIONS), INTERACTIONS);
+
+/** Whether the card can show Compact, by an interaction or the laser's power, while no feature is chosen for it. */
+export function compactEmpty(config: Config): boolean {
+  const { laser_on, laser_off } = viewOptions(config);
+  const opens = doesAny(config, ["view-compact", "view-cycle"], INTERACTIONS) || laser_on === "compact" || laser_off === "compact";
+  return opens && !(Array.isArray(config.features) && config.features.some(inCompact));
+}
 
 /** Check the card's own options; a wrong one throws, naming what it can be. */
 export function checkConfig(config: Config): void {
   if (!config?.entity) throw new Error("Choose an xTool entity, such as the laser's Status sensor");
   checkOptions(config, cardGroups());
+  checkInteractions(config, INTERACTIONS);
   checkGroup({ status_light: config.status_light }, { status_light: { type: "boolean" } });
   checkOverlayStyles(config.overlay_styles);
   if (config.progress_edge !== undefined && !isGroup(config.progress_edge)) {
@@ -190,25 +214,22 @@ export function tileConfig(config: Config, hass?: HomeAssistant): Config {
 }
 
 /**
- * The tile card inside the card: with Collapsible, a tap on the card shows
- * or hides the features instead of its Tap behavior, and the features below
- * the title are left out while they are hidden.
+ * The tile card inside the card: the card's own actions are passed on as
+ * actions the card handles, and only the features of the view are passed on.
  */
-export function innerTileConfig(config: Config, open: boolean, hass?: HomeAssistant): Config {
-  const tile = tileConfig(config, hass);
-  if (config.collapsible !== false) {
-    tile.tap_action = { action: "fire-dom-event", xtool_card: "toggle" };
-    // Collapsed, the card keeps what a tile card shows in its title row:
-    // with features position "inline", the first feature, beside the title
-    if (!open) tile.features = tile.features_position === "inline" ? (config.features ?? []).slice(0, 1) : [];
-  }
+export function innerTileConfig(config: Config, view: View, hass?: HomeAssistant): Config {
+  const tile = withCardActions(tileConfig(config, hass), config, INTERACTIONS);
+  const features: Config[] = Array.isArray(config.features) ? config.features : [];
+  // Collapsed, the card keeps what a tile card shows in its title row: with
+  // features position "inline", the first feature, beside the title
+  tile.features = view === "collapsed" && tile.features_position === "inline" ? features.slice(0, 1) : featuresIn(view, features);
   return tile;
 }
 
-// Whether each laser's card is expanded in the editor's preview, while the
-// editor is open: Home Assistant can make the preview card anew for a
-// change, which keeps what was shown. A new editor starts expanded.
-export const PREVIEW_OPEN = new Map<string, boolean>();
+// The view of each laser's card in the editor's preview, while the editor is
+// open: Home Assistant can make the preview card anew for a change, which
+// keeps what was shown. A new editor starts expanded.
+export const PREVIEW_VIEW = new Map<string, View>();
 
 /** A laser device's Status sensor. */
 export function laserStatus(hass: HomeAssistant | undefined, device?: string): string | undefined {
@@ -227,7 +248,7 @@ export function xtoolStatusSensors(hass: HomeAssistant | undefined): string[] {
 /**
  * The configuration as the editor saves it: every option at its default left
  * out (the card applies the default), and the options that matter only for
- * a style or for a collapsible card left out without one.
+ * a style left out without one.
  */
 export function minimal(config: Config, hass?: HomeAssistant): Config {
   // A color left empty is no color: the default applies
@@ -240,16 +261,11 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
     if (Object.keys(edge).length) c.progress_edge = edge;
     else delete c.progress_edge;
   }
-  // Expanded at load, Collapse when powered off and Expand when powered on
-  // matter only for a collapsible card
-  if (c.collapsible !== false) delete c.collapsible;
-  if (c.collapsible === false || c.expanded_at_load !== true) delete c.expanded_at_load;
-  for (const key of ["collapse_when_powered_off", "expand_when_powered_on"]) if (c.collapsible === false || c[key] !== false) delete c[key];
   if (hass && Array.isArray(c.features)) c.features = minimalFeatures(c.features, hass, c.entity);
   const styles = ownStyles(c.overlay_styles);
   if (styles) c.overlay_styles = styles;
   else delete c.overlay_styles;
-  return minimalTile(c, {
+  return minimalTile(minimalInteractions(c, INTERACTIONS), {
     features_position: DEFAULT_FEATURES_POSITION, name: DEFAULT_NAME,
     ...(hass ? { state_content: defaultStateContent(hass, c.entity) } : {}),
   });

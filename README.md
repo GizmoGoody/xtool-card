@@ -7,7 +7,7 @@ A Home Assistant dashboard card for xTool lasers. It is Home Assistant's own **t
 - **A state picture** of the laser in place of the icon, with a **status badge**, a **connection badge** and a **status light** ring that copies the laser's own light.
 - **A progress edge** that fills along the card while a job runs.
 - **xTool styles** that paint the card in the colors of the laser's body and window. A new card gets its laser model's style.
-- **Collapsing** to the title row with a tap, and following the laser's power.
+- **Views**: Collapsed, Compact with the features you choose, and Expanded, by tapping or as the laser turns on and off.
 - **xTool features**, added like any tile feature: Job, Controls, Configuration, Safety, Lights, Camera, Overlays, Position, Focus and SafetyPro IF2 fan.
 
 The card needs the [xTool integration](https://github.com/thecodingdad/ha-xtool), v2.9.0 or later, for the entities it shows and controls (see [The xTool integration](#the-xtool-integration)).
@@ -97,10 +97,9 @@ The card adds these options. A name with a dot is an option in a group (`style:`
 | `features_options.last_full_width` | boolean | `true` | With the features beside the title, a last feature alone in its row stretches across both columns. |
 | `badges.status` | list | `alarm`, `safety_key`, `lid`, `safety_checks` | The badge at the top right of the picture. When several apply, the first in the list shows. Also offered: `firmware`. Only the ones the laser has are used. |
 | `badges.connection` | `true`, `disconnected`, `false` | `true` | The badge at the bottom right of the picture: Ethernet, Wi-Fi or USB, or that the laser is unavailable. `disconnected` shows it only while the laser is unavailable, and `false` never. |
-| `collapsible` | boolean | `true` | A tap on the card shows or hides its features, in place of the card's tap action. A tap on the icon still works as set. |
-| `expanded_at_load` | boolean | `false` | A collapsible card starts expanded. After a tap, the browser remembers the choice. |
-| `expand_when_powered_on` | boolean | `true` | A collapsible card expands when the laser turns on. |
-| `collapse_when_powered_off` | boolean | `true` | A collapsible card collapses when the laser turns off. |
+| `views.card_load` | `collapsed`, `expanded` | `collapsed` | The view the first time the card loads in a browser. After that, the browser remembers the view. |
+| `views.laser_on` | `none`, `compact`, `expanded` | `compact` | The view when the laser turns on. |
+| `views.laser_off` | `none`, `compact`, `collapsed` | `collapsed` | The view when the laser turns off. |
 | `status_light` | boolean | `true` | A thin ring around the picture in the color and pattern of the laser's own status light. |
 | `progress_edge` | map | See below | The bar that fills along the card while a job runs. |
 | `overlay_styles` | map | The integration's | How the card draws each camera overlay, by the overlay's name: `color`, `line`, `style` (`solid`, `dashed`, `dotted`), `icon` and `size` (px), as each overlay allows. |
@@ -116,6 +115,19 @@ The card adds these options. A name with a dot is an option in a group (`style:`
 | `color` | `state` | `state` follows the laser's state (its working color, amber when paused, green when finished). `thresholds` is green above 60 %, amber above 20 % and red below. Or any color. |
 | `show_percentage` | `false` | Shows the job's percentage. |
 | `show_while` | `processing`, `paused` | When the bar shows: `processing`, `paused`, `framing`, `finished` and `error`. |
+
+### Views
+
+- **Collapsed** shows the title row.
+- **Compact** adds the features that have **Show in the compact view** turned on in their settings (`views: {compact: true}` in the feature's YAML).
+- **Expanded** shows every feature.
+
+A tap shows Compact and a double tap shows Expanded. The same tap again collapses the card. To change this, open **Interactions** in the editor. Each interaction can have **Compact view** (`view-compact`), **Expanded view** (`view-expanded`), **Cycle through the views** (`view-cycle`) or a Home Assistant action:
+
+```yaml
+double_tap_action:
+  action: view-cycle
+```
 
 ### Features
 

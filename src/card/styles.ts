@@ -4,6 +4,10 @@ import { css } from "lit";
 
 export const cardStyles = css`
   :host { display: block; height: 100%; }
+  /* A note above the card, while the dashboard is edited */
+  :host([noted]) { display: flex; flex-direction: column; }
+  :host([noted]) > .frame { flex: 1; min-height: 0; height: auto; }
+  ha-alert { display: block; margin-bottom: 8px; }
   .frame {
     /* The theme's text colors, for a window in the theme's own colors
        (the tile's text is the body's, see .tile.dark and .tile.light) */
