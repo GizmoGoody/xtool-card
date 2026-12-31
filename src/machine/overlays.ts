@@ -1,7 +1,7 @@
 // The overlays the card can draw over a camera's picture, and their styles
 // in the card's options.
 import { ENABLED, cssColor, STATE_COLORS } from "../const";
-import { checkGroup, entityName, isGroup, type Config, type HassEntity, type HomeAssistant, type OptionGroup } from "@gizmogoody/card-package";
+import { checkGroup, entityName, isGroup, menuField, type Config, type HassEntity, type HomeAssistant, type OptionGroup } from "@gizmogoody/card-package";
 import type { Control } from "./controls";
 import { deviceOf, type Camera } from "./device";
 import { OVERLAY_PREFIX } from "./roles";
@@ -77,7 +77,7 @@ export function checkOverlayStyles(styles: unknown): void {
 }
 
 /** A style option's field; left empty (or Integration), the integration's. */
-function lookField(option: string, style: Config): Config {
+function lookField(option: string, style: Config, own: Config): Config {
   const integration = { value: INTEGRATION, label: "Integration" };
   switch (option) {
     case "color":
@@ -85,10 +85,14 @@ function lookField(option: string, style: Config): Config {
     case "line":
       return { name: "line", label: "Line (px)", helper: "Leave empty to use the integration's.", selector: { number: { mode: "box", min: 1, max: 20, step: 1 } } };
     case "style":
-      return {
-        name: "style", label: "Style",
-        selector: { select: { mode: "dropdown", options: [integration, ...LINE_STYLES.map(([value, label]) => ({ value, label }))] } },
-      };
+      return menuField({
+        name: "style", label: "Style", choices: [[INTEGRATION, "Integration"], ...LINE_STYLES], chosen: own.style ?? INTEGRATION,
+        lead: "How the overlay's lines are drawn.",
+        help: {
+          integration: "Integration: as the integration draws them.", solid: "Solid: unbroken lines.",
+          dashed: "Dashed: lines of short dashes.", dotted: "Dotted: lines of dots.",
+        },
+      });
     case "icon":
       return { name: "icon", label: "Icon", selector: { icon: { placeholder: style.icon ?? "" } } };
     default:
@@ -100,14 +104,14 @@ function lookField(option: string, style: Config): Config {
  * The card editor's Overlay styles: folded away, a section for each overlay
  * the card can draw, named as its switch is; none without one.
  */
-export function overlayStylesField(hass: HomeAssistant | undefined, entity?: string): Config[] {
+export function overlayStylesField(hass: HomeAssistant | undefined, entity?: string, styles?: Config): Config[] {
   const looks = overlayLooks(hass, entity);
   if (!looks.length) return [];
   return [{
     type: "expandable", name: "overlay_styles", title: "Overlay styles",
     schema: looks.map((look) => ({
       type: "expandable", name: look.name, title: entityName(hass, look.entityId) ?? look.name,
-      schema: LOOK_OPTIONS[look.kind].map((option) => lookField(option, look.style)),
+      schema: LOOK_OPTIONS[look.kind].map((option) => lookField(option, look.style, lookOf(styles, look.name))),
     })),
   }];
 }

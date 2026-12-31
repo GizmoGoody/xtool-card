@@ -5,7 +5,7 @@ import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import {
   choiceHelp, connectionBadgeField, deviceField, editorStyles, featuresStyleField, fieldHelper, fieldLabel, fire, fromForm, groupOf, innerSection, memo,
-  menuField, productSection, select, StatesProvider, toForm, type Config, type HomeAssistant,
+  menuField, noteFeatures, productSection, select, StatesProvider, toForm, type Config, type HomeAssistant,
 } from "@gizmogoody/card-package";
 import { INTEGRATION, LOOK_OPTIONS, lookOf, overlayLooks, overlayStylesField, ownStyles } from "../machine/overlays";
 import { LOOKS, STYLES } from "../card/looks";
@@ -102,6 +102,7 @@ export class XtoolCardEditor extends LitElement {
   }
 
   setConfig(config: Config): void {
+    noteFeatures(this._config?.features, config.features);
     this._config = minimal(config, this._hass);
     this._setTileEditorHass();
     this._setTileEditorConfig();
@@ -265,7 +266,7 @@ export class XtoolCardEditor extends LitElement {
           },
         ],
       },
-      ...overlayStylesField(this._hass, c.entity),
+      ...overlayStylesField(this._hass, c.entity, c.overlay_styles),
     ];
   }
 

@@ -3,7 +3,10 @@ import { html, LitElement, nothing, render, unsafeCSS, type CSSResultGroup, type
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { CARD_TYPE, cssColor, ENABLED, FEATURE_EDITOR_TYPE } from "../const";
-import { entityName, hideFeature, select, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
+import {
+  checkGroup, entityName, faceOf, hideFeature, minimalGroup, showField, showOption, SHOWS, type Config, type FeatureContext, type HomeAssistant,
+  type OptionGroup,
+} from "@gizmogoody/card-package";
 import { categoryOf, controlOf, CONTROLS, present, resolved, type Control, type Moment } from "../machine/controls";
 import { accessControlOn, changedFor, deviceOf, phaseNow, type Device } from "../machine/device";
 import { FieldGroup } from "./field";
@@ -12,21 +15,11 @@ import { ITEM_MIN, RowFitter } from "./rows";
 import { DIRECTION_ICONS } from "./slides";
 import { FEATURE_CSS } from "./styles";
 
-// What a feature's keys show: their icons, their names, or both. A key
-// without an icon shows its name, and a key without a name its icon.
-const DISPLAYS: [string, string][] = [["icons", "Icons"], ["names", "Names"], ["both", "Icons and names"]];
-export function displayOf(config: Config | undefined, fallback = "icons"): string {
-  return DISPLAYS.some(([value]) => value === config?.show) ? config!.show : fallback;
-}
-export const displayField = (helper?: string): Config => ({ name: "show", label: "Show", ...(helper ? { helper } : {}), selector: select(DISPLAYS) });
+/** What the keys show (the shared Show option): their icons, their names, or both. */
+const displayOf = (config: Config | undefined, fallback: string): string => (SHOWS.some(([value]) => value === config?.show) ? config!.show : fallback);
 
-/** What a key shows with Show (display): its icon, its text, or both. */
-export function faceOf(b: Item, display: string): { showIcon: boolean; showText: boolean } {
-  const icon = !!(b.entity || b.icon), text = !!b.text;
-  const showIcon = icon && (display !== "names" || !text);
-  const showText = text && (display !== "icons" || !showIcon || !!b.alwaysText);
-  return { showIcon, showText };
-}
+/** What a key shows with Show (display): its icon (its entity's, or its own), its text, or both. */
+const showsOf = (b: Item, display: string) => faceOf(display, b.entity || b.icon, { named: !!b.text, alwaysNamed: b.alwaysText });
 
 /** The xTool card a feature is in, if any. */
 export function cardOf(el: Element): (HTMLElement & { config?: Config }) | undefined {
@@ -87,7 +80,7 @@ export interface FeatureOption {
 }
 
 export interface FeatureForm {
-  schema: Config[] | ((config: Config) => Config[]);
+  schema: Config[];
   data: (config: Config) => Config;
   save?: (data: Config) => Config;
 }
@@ -170,7 +163,7 @@ export class XtoolElement extends LitElement {
   }
 
   /** The controls the feature offers for a device, in order, for the editor, each named as its entity is (or by its option). */
-  static offered(device: Device, hass: HomeAssistant): { value: string; label: string }[] {
+  static offered(device: Device, hass: HomeAssistant, _config?: Config): { value: string; label: string }[] {
     const items = this.controlIds(device).map((id) => ({ id, ...this.controlFor(id, device, hass) }))
       .filter((i): i is { id: string; control: Control; entityId?: string } =>
         !!i.control && (this.offerAll || !!i.entityId || (!!i.control.picks && present(i.control, device))));
@@ -190,8 +183,45 @@ export class XtoolElement extends LitElement {
     }));
   }
 
-  /** The feature's editor form, from its controls, display and options. */
-  static editor(hass: HomeAssistant, entityId?: string): FeatureForm {
+  /** The controls shown for a laser when none are chosen, of those the feature offers it. */
+  static defaultControls(device: Device, hass: HomeAssistant, config: Config): string[] {
+    const offered = this.offered(device, hass, config).map((o) => o.value);
+    return (this.defaultsFor(device) ?? offered).filter((id) => offered.includes(id));
+  }
+
+  /**
+   * The feature's settings: the values each takes, and its default for a
+   * laser. Without a laser, the controls any laser can have. The editor
+   * shows these defaults, and a Save leaves out the settings at them.
+   */
+  static settings(device?: Device, hass?: HomeAssistant): OptionGroup {
+    const { label, options = [] } = this.form;
+    const ids = this.controlIds(device ?? deviceOf(undefined));
+    return {
+      ...(label ? {
+        [this.controlsKey]: {
+          // The controls that depend on the laser (each overlay's switch) are known only with it
+          ...(ids.length ? { choices: ids.map((id) => [id, id] as const), list: true } : {}),
+          ...(device && hass ? { default: (config: Config) => this.defaultControls(device, hass, config) } : {}),
+        },
+      } : {}),
+      ...(this.display ? { show: showOption(this.display) } : {}),
+      ...Object.fromEntries(options.map((option) => [option.name, { type: option.selector ? "text" : "boolean", default: option.default ?? true }])),
+    };
+  }
+
+  /** Check the feature's settings; a wrong option or value throws, naming what it can be. path: where they are, such as features[2]. */
+  static check(config: Config, path = ""): void {
+    checkGroup(config, this.settings(), path, ["type"]);
+  }
+
+  /** The feature as a Save writes it: without its settings at their defaults for the laser. */
+  static minimal(config: Config, hass: HomeAssistant, entityId?: string): Config {
+    return minimalGroup(config, this.settings(deviceOf(hass, entityId), hass));
+  }
+
+  /** The feature's editor form for its settings now (config): its controls, Show and options. */
+  static editor(hass: HomeAssistant, entityId?: string, config: Config = {}): FeatureForm {
     const { label, helper, options = [] } = this.form;
     const device = deviceOf(hass, entityId);
     const offered = this.offered(device, hass);
@@ -203,7 +233,7 @@ export class XtoolElement extends LitElement {
           name: key, label, ...(helper ? { helper } : {}),
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         }] : []),
-        ...(this.display ? [displayField()] : []),
+        ...(this.display ? [showField(displayOf(config, this.display))] : []),
         ...options.map((option) => ({
           name: option.name, label: option.label, ...(option.helper ? { helper: option.helper } : {}), selector: option.selector ?? { boolean: {} },
         })),
@@ -211,7 +241,7 @@ export class XtoolElement extends LitElement {
       data: (c) => ({
         ...(label ? {
           [key]: this.keepOffered && Array.isArray(c[key]) ? c[key].filter((value: string) => values.includes(value))
-            : c[key] ?? (this.defaultsFor(device) ?? values).filter((value) => values.includes(value)),
+            : c[key] ?? this.defaultControls(device, hass, c),
         } : {}),
         ...(this.display ? { show: displayOf(c, this.display) } : {}),
         ...Object.fromEntries(options.map(({ name, selector, default: value = true }) => [
@@ -242,6 +272,7 @@ export class XtoolElement extends LitElement {
 
   setConfig(config: Config): void {
     if (!config) throw new Error("Invalid configuration");
+    this._type.check(config);
     this._config = config;
     this._refresh();
   }
@@ -359,7 +390,7 @@ export class XtoolFeature extends XtoolElement {
   protected _prepare(buttons: Item[]): (string | null)[] {
     const display = this._display();
     const faces = buttons.map((b) => {
-      const { showIcon, showText } = faceOf(b, display);
+      const { icon: showIcon, name: showText } = showsOf(b, display);
       if (showIcon && b.entity) {
         const icon = iconOf(this._hass!, b.entity, () => this._refresh());
         return icon === undefined ? undefined : `${icon}|${showText ? b.text : ""}`;
@@ -434,7 +465,7 @@ export class XtoolFeature extends XtoolElement {
 
   /** A key, or a read-out (a state that is only shown, which looks like a field). */
   _button(b: Item, onColor: string | null): TemplateResult {
-    const { showIcon, showText } = faceOf(b, this._display());
+    const { icon: showIcon, name: showText } = showsOf(b, this._display());
     const spin = b.spin ? { "--spin": `${b.spin}s` } : {};
     const icon = b.entity
       ? html`<ha-state-icon class=${b.spin ? "spin" : ""} style=${styleMap(spin)} data-entity=${b.entity}

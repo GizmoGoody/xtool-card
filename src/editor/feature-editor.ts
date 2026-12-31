@@ -2,11 +2,8 @@
 // editor). Home Assistant reads the form as soon as it hands the editor its
 // configuration, so the form is drawn at once, in the element itself.
 import { html, nothing, render } from "lit";
-import { fire, same, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
-import { FEATURES } from "../features";
-
-const label = (s: Config) => s.label ?? s.name;
-const helper = (s: Config) => s.helper;
+import { fieldHelper, fieldLabel, fire, latestOf, memo, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
+import { featureOf } from "../features";
 
 export class XtoolFeatureEditor extends HTMLElement {
   private _hass?: HomeAssistant;
@@ -32,32 +29,35 @@ export class XtoolFeatureEditor extends HTMLElement {
   }
 
   setConfig(config: Config): void {
-    this._config = config;
+    // Changed in the card's YAML since Home Assistant took its copy: the
+    // latest, told back to Home Assistant so its copy is current too
+    const latest = latestOf(config);
+    this._config = latest ?? config;
     this._render();
+    if (latest) queueMicrotask(() => fire(this, "config-changed", { config: latest }));
   }
 
   private _form() {
-    return this._hass && this._config
-      ? FEATURES[`${this._config.type ?? ""}`.replace(/^custom:/, "")]?.editor(this._hass, this._context?.entity_id) : undefined;
+    return this._hass && this._config ? featureOf(this._config)?.editor(this._hass, this._context?.entity_id, this._config) : undefined;
   }
 
   private _render(): void {
     const form = this._form();
     if (!form) return;
-    render(form ? html`<ha-form .hass=${this._hass} .schema=${typeof form.schema === "function" ? form.schema(this._config!) : form.schema}
-      .data=${form.data(this._config!)} .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._changed}></ha-form>` : nothing, this);
+    render(form ? html`<ha-form .hass=${this._hass} .schema=${memo(form.schema)}
+      .data=${form.data(this._config!)} .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>` : nothing, this);
   }
 
-  /** Only what differs from the feature's defaults is written: the feature applies its defaults to every option left out. */
+  /** Only what differs from the feature's defaults is written (see XtoolElement.minimal, which the card's Save uses too). */
   private _changed = (ev: CustomEvent): void => {
     ev.stopPropagation();
     const form = this._form();
-    if (!form) return;
-    const saved = (data: Config) => (form.save ? form.save(data) : data);
-    const value: Config = saved({ ...ev.detail.value });
-    const defaults = saved(form.data({ type: this._config!.type }));
-    for (const [key, option] of Object.entries(value)) if (key in defaults && same(option, defaults[key])) delete value[key];
-    this._config = { type: this._config!.type, ...value };
+    if (!form || !this._hass) return;
+    const data: Config = { ...ev.detail.value };
+    // A field that was emptied is not set
+    for (const [key, value] of Object.entries(data)) if (value === "") delete data[key];
+    const settings = form.save ? form.save(data) : data;
+    this._config = featureOf(this._config)!.minimal({ type: this._config!.type, ...settings }, this._hass, this._context?.entity_id);
     fire(this, "config-changed", { config: this._config });
     // Some options show only for some choices
     this._render();

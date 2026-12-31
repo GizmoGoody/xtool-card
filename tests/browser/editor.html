@@ -59,6 +59,19 @@
     changeForm(form, { badges: { status_light: true } });
     check("status light", !("status_light" in fired), "turned on again, the default, it is left out");
 
+    // Every Save also leaves out the features' settings at their defaults
+    const tidy = document.createElement("xtool-card-editor");
+    let tidied;
+    tidy.addEventListener("config-changed", (ev) => (tidied = ev.detail.config));
+    tidy.hass = makeHass();
+    tidy.setConfig({ type: "custom:xtool-card", entity: "sensor.f2_status", features: [
+      { type: "custom:xtool-job", controls: ["start_pause", "cancel"], show: "icons", ask_before_cancelling: false },
+      { type: "custom:xtool-cameras", camera: "main", camera_view: "auto", full_width: true, additional_camera: { view: "live" } },
+      { type: "toggle", own: 1 },
+    ] });
+    check("editor, features", same(tidied?.features, [{ type: "custom:xtool-job", ask_before_cancelling: false }, { type: "custom:xtool-cameras" }, { type: "toggle", own: 1 }]),
+      `only the settings that differ, and Home Assistant's own features as they are (${JSON.stringify(tidied?.features)})`);
+
     // The laser: a device picker, which fills in the laser's Status sensor
     const laserForm = editor.shadowRoot.querySelector(".device-field");
     const laserField = laserForm.schema[0];

@@ -1,12 +1,12 @@
 // The features made of a row of keys: the job, the laser's parts and
 // settings, safety, the overlays, the position, the IF2 fan and focus.
 import { STATE_COLORS } from "../const";
-import type { Config, HomeAssistant } from "@gizmogoody/card-package";
+import { showField, type Config, type HomeAssistant, type OptionGroup } from "@gizmogoody/card-package";
 import type { Moment } from "../machine/controls";
 import { deviceOf, type Device } from "../machine/device";
 import { overlayControl } from "../machine/overlays";
 import { DEFAULT_OVERLAYS } from "../machine/roles";
-import { displayField, displayOf, XtoolFeature, type FeatureForm } from "./base";
+import { XtoolFeature, type FeatureForm } from "./base";
 import type { Item } from "./keys";
 
 // The job. The buttons are chosen in the options, in order: Start (Resume
@@ -132,25 +132,30 @@ export class XtoolSafetyproIf2Fan extends XtoolFeature {
     return !!(device.roles.if2_fan_entity ?? device.roles.if2_gear_select);
   }
 
+  /** The first IF2's gears chosen are its select's options, whose names the select gives. */
+  static override settings(device?: Device, hass?: HomeAssistant): OptionGroup {
+    return { ...super.settings(device, hass), choices: {} };
+  }
+
   // The IF2 2.0: its keys; the first IF2: its gears
-  static override editor(hass: HomeAssistant, entityId?: string): FeatureForm {
+  static override editor(hass: HomeAssistant, entityId?: string, config: Config = {}): FeatureForm {
     const { roles } = deviceOf(hass, entityId);
-    if (roles.if2_fan_entity) return super.editor(hass, entityId);
+    if (roles.if2_fan_entity) return super.editor(hass, entityId, config);
     const gears = roles.if2_gear_select;
     const options: string[] = gears ? hass.states[gears]?.attributes.options ?? [] : [];
     return {
-      schema: (c: Config) => [
-        displayField(),
+      schema: [
+        showField(config.show ?? "icons"),
         ...(gears ? [
           { name: "customize_choices", label: "Customize choices", selector: { boolean: {} } },
-          ...(Array.isArray(c.choices) ? [{
+          ...(Array.isArray(config.choices) ? [{
             name: "choices", label: "Choices",
             selector: { select: { multiple: true, reorder: true, options } },
           }] : []),
         ] : []),
       ],
       data: (c: Config) => ({
-        show: displayOf(c),
+        show: c.show ?? "icons",
         ...(gears ? { customize_choices: Array.isArray(c.choices), ...(Array.isArray(c.choices) ? { choices: c.choices } : {}) } : {}),
       }),
       // Turning Customize on starts with every choice; off removes the list
