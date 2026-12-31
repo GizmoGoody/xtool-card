@@ -10,6 +10,7 @@ export interface Look {
   edge: string;
   text: string;
   ink: string;
+  dim: string;
   glare: number;
   plain: boolean;
   tone: "light" | "dark";
@@ -30,34 +31,36 @@ const BODIES: Record<string, { stops: string[]; metal?: boolean }> = {
 };
 
 // A window: its glass, the title's text on it (and a number field's: ink),
-// and how strongly it reflects (see glassReflections). Every orange plexi is
-// the same orange.
+// how it dims while the laser is off, and how strongly it reflects (see
+// glassReflections). Every orange plexi is the same orange. The text reaches
+// 4.5:1 on the glass where it sits: dark on the bright plexi, light on a lid
 const LIGHT_TEXT = "--primary-text-color: rgba(255, 255, 255, .95); --secondary-text-color: rgba(235, 235, 240, .72)";
+const DARK_TEXT = "--primary-text-color: rgba(0, 0, 0, .95); --secondary-text-color: rgba(0, 0, 0, .9); text-shadow: 0 1px 0 rgba(255, 255, 255, .2)";
+// A lid dims more than plexi, whose dark text has to be read on it
+const LID_DIM = "brightness(.8) saturate(.9)", PLEXI_DIM = "brightness(.92) saturate(.75)";
 const DARK_EDGE = "inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 3px 8px rgba(0, 0, 0, .6)";
-const WINDOWS: Record<string, { glass: string; edge: string; text: string; ink: string; glare: number }> = {
+const WINDOWS: Record<string, { glass: string; edge: string; text: string; ink: string; dim: string; glare: number }> = {
   orange: {
     glass: `radial-gradient(90% 120% at 50% 110%, rgba(245, 162, 26, .55) 0%, rgba(245, 162, 26, 0) 70%),
       linear-gradient(170deg, #f5a21a 0%, #e8891c 45%, #c2620f 100%)`,
     edge: "inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(90, 30, 0, .35), inset 0 3px 8px rgba(90, 30, 0, .3)",
-    text: "--primary-text-color: rgba(255, 248, 240, .97); --secondary-text-color: rgba(255, 236, 220, .86); text-shadow: 0 1px 2px rgba(90, 30, 0, .55)",
-    ink: "rgba(255, 248, 240, .97)", glare: 1,
+    text: DARK_TEXT, ink: "rgba(0, 0, 0, .95)", dim: PLEXI_DIM, glare: 1,
   },
   green: {
     glass: `radial-gradient(90% 120% at 50% 110%, rgba(120, 210, 80, .5) 0%, rgba(120, 210, 80, 0) 70%),
       linear-gradient(170deg, #6cc84a 0%, #4fa634 45%, #2f7a1d 100%)`,
     edge: "inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(10, 50, 0, .35), inset 0 3px 8px rgba(10, 50, 0, .3)",
-    text: "--primary-text-color: rgba(245, 255, 240, .97); --secondary-text-color: rgba(230, 248, 222, .86); text-shadow: 0 1px 2px rgba(10, 50, 0, .6)",
-    ink: "rgba(245, 255, 240, .97)", glare: 1,
+    text: DARK_TEXT, ink: "rgba(0, 0, 0, .95)", dim: PLEXI_DIM, glare: 1,
   },
   // A dark lid with the amber inside glowing through (the P2 and P2S)
   smoke_amber: {
     glass: `radial-gradient(120% 90% at 50% 120%, rgba(214, 140, 60, .28) 0%, rgba(214, 140, 60, 0) 60%),
       linear-gradient(175deg, #1d2024 0%, #141619 60%, #0f1113 100%)`,
-    edge: DARK_EDGE, text: `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`, ink: "rgba(255, 255, 255, .95)", glare: .5,
+    edge: DARK_EDGE, text: `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`, ink: "rgba(255, 255, 255, .95)", dim: LID_DIM, glare: .5,
   },
   smoke: {
     glass: "linear-gradient(175deg, #2b2d31 0%, #1c1e21 60%, #141518 100%)",
-    edge: DARK_EDGE, text: `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`, ink: "rgba(255, 255, 255, .95)", glare: .5,
+    edge: DARK_EDGE, text: `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`, ink: "rgba(255, 255, 255, .95)", dim: LID_DIM, glare: .5,
   },
   // No window (the open D1 series): the title sits on the theme's own card,
   // as with no style, its text in the theme's colors (see .frame)
@@ -65,7 +68,7 @@ const WINDOWS: Record<string, { glass: string; edge: string; text: string; ink: 
     glass: "var(--ha-card-background, var(--card-background-color, white))", edge: "none",
     text: `--primary-text-color: var(--xtool-theme-primary-text); --secondary-text-color: var(--xtool-theme-secondary-text);
       --disabled-text-color: var(--xtool-theme-disabled-text); text-shadow: none`,
-    ink: "var(--xtool-theme-primary-text)", glare: 0,
+    ink: "var(--xtool-theme-primary-text)", dim: "none", glare: 0,
   },
 };
 
@@ -86,7 +89,7 @@ export const LOOKS: Record<string, Look> = Object.fromEntries(MODEL_STYLES.map((
   const grain = body.metal ? "radial-gradient(rgba(255, 255, 255, .07) .6px, transparent .7px) 0 0 / 3px 3px, " : "";
   const look: Look = {
     body: `${grain}linear-gradient(160deg, ${light} 0%, ${base} 45%, ${dark} 100%)`,
-    glass: window.glass, edge: window.edge, text: window.text, ink: window.ink, glare: window.glare, plain: windowId === "theme",
+    glass: window.glass, edge: window.edge, text: window.text, ink: window.ink, dim: window.dim, glare: window.glare, plain: windowId === "theme",
     tone: isLight(base) ? "light" : "dark", flat: base,
   };
   return [id, look];
