@@ -18,21 +18,24 @@
           "state": "unknown",
           "key": "pause_job",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Pause"
+            "friendly_name": "F2 Ultra UV Pause",
+            "icon": "mdi:pause"
           }
         },
         "button.f2_resume": {
           "state": "unknown",
           "key": "resume_job",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Resume job"
+            "friendly_name": "F2 Ultra UV Resume job",
+            "icon": "mdi:play"
           }
         },
         "button.f2_cancel": {
           "state": "unknown",
           "key": "cancel_job",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Cancel"
+            "friendly_name": "F2 Ultra UV Cancel",
+            "icon": "mdi:stop"
           }
         },
         "switch.f2_power": {
@@ -46,14 +49,16 @@
           "state": "on",
           "key": "smoking_fan",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Exhaust fan"
+            "friendly_name": "F2 Ultra UV Exhaust fan",
+            "icon": "mdi:fan"
           }
         },
         "binary_sensor.f2_exhaust_running": {
           "state": "on",
           "key": "smoking_fan_running",
           "attributes": {
-            "friendly_name": "F2 Ultra UV smoking_fan_running"
+            "friendly_name": "F2 Ultra UV smoking_fan_running",
+            "icon": "mdi:fan"
           }
         },
         "light.f2_fill_front": {
@@ -83,7 +88,8 @@
           "state": "off",
           "key": "ir_led",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Red dot"
+            "friendly_name": "F2 Ultra UV Red dot",
+            "icon": "mdi:laser-pointer"
           }
         },
         "switch.f2_flame": {
@@ -91,7 +97,8 @@
           "key": "flame_alarm_v2",
           "category": "config",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Flame alarm"
+            "friendly_name": "F2 Ultra UV Flame alarm",
+            "icon": "mdi:fire-alert"
           }
         },
         "switch.f2_gap": {
@@ -99,7 +106,8 @@
           "key": "gap_check",
           "category": "config",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Stops when enclosure opened"
+            "friendly_name": "F2 Ultra UV Stops when enclosure opened",
+            "icon": "mdi:window-shutter-alert"
           }
         },
         "switch.f2_moved": {
@@ -107,7 +115,8 @@
           "key": "stops_when_moved",
           "category": "config",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Stops when moved"
+            "friendly_name": "F2 Ultra UV Stops when moved",
+            "icon": "mdi:vibrate"
           }
         },
         "switch.f2_access_control": {
@@ -115,7 +124,8 @@
           "key": "md_mode",
           "category": "config",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Access control"
+            "friendly_name": "F2 Ultra UV Access control",
+            "icon": "mdi:key-remove"
           }
         },
         "switch.f2_beep": {
@@ -123,7 +133,8 @@
           "key": "beep_enable",
           "category": "config",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Buzzer reminders"
+            "friendly_name": "F2 Ultra UV Buzzer reminders",
+            "icon": "mdi:volume-high"
           }
         },
         "switch.f2_sleep": {
@@ -131,14 +142,16 @@
           "key": "device_sleep",
           "category": "config",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Device sleep"
+            "friendly_name": "F2 Ultra UV Device sleep",
+            "icon": "mdi:sleep-off"
           }
         },
         "binary_sensor.f2_alarm": {
           "state": "off",
           "key": "alarm",
           "attributes": {
-            "friendly_name": "F2 Ultra UV alarm"
+            "friendly_name": "F2 Ultra UV alarm",
+            "icon": "mdi:bell-off"
           }
         },
         "binary_sensor.f2_safety_key": {
@@ -190,14 +203,16 @@
             "max": 150,
             "step": 0.1,
             "unit_of_measurement": "mm",
-            "mode": "box"
+            "mode": "box",
+            "icon": "mdi:arrow-expand-vertical"
           }
         },
         "button.f2_autofocus": {
           "state": "unknown",
           "key": "autofocus",
           "attributes": {
-            "friendly_name": "F2 Ultra UV Autofocus"
+            "friendly_name": "F2 Ultra UV Autofocus",
+            "icon": "mdi:image-filter-center-focus"
           }
         },
         "sensor.f2_engraving_lens": {
@@ -210,7 +225,8 @@
               "none",
               "small",
               "big"
-            ]
+            ],
+            "icon": "mdi:camera-iris"
           }
         }
       }
@@ -300,7 +316,8 @@
               "uncorrected",
               "rotated",
               "straightened"
-            ]
+            ],
+            "icon": "mdi:perspective-less"
           }
         }
       }
@@ -316,7 +333,8 @@
           "key": "accessory_ductfanv3_buzzer",
           "category": "config",
           "attributes": {
-            "friendly_name": "SafetyPro IF2 2.0 Buzzer"
+            "friendly_name": "SafetyPro IF2 2.0 Buzzer",
+            "icon": "mdi:bell-off"
           }
         },
         "fan.if2_fan": {
@@ -365,28 +383,32 @@
           "state": "unknown",
           "key": "pause_job",
           "attributes": {
-            "friendly_name": "P2 Pause"
+            "friendly_name": "P2 Pause",
+            "icon": "mdi:pause"
           }
         },
         "button.p2_resume": {
           "state": "unknown",
           "key": "resume_job",
           "attributes": {
-            "friendly_name": "P2 Resume job"
+            "friendly_name": "P2 Resume job",
+            "icon": "mdi:play"
           }
         },
         "button.p2_cancel": {
           "state": "unknown",
           "key": "cancel_job",
           "attributes": {
-            "friendly_name": "P2 Cancel"
+            "friendly_name": "P2 Cancel",
+            "icon": "mdi:stop"
           }
         },
         "binary_sensor.p2_cover": {
           "state": "off",
           "key": "lid",
           "attributes": {
-            "friendly_name": "P2 Lid"
+            "friendly_name": "P2 Lid",
+            "icon": "mdi:window-shutter"
           }
         },
         "sensor.p2_connection": {
@@ -398,14 +420,16 @@
             "options": [
               "ethernet",
               "wifi"
-            ]
+            ],
+            "icon": "mdi:ethernet"
           }
         },
         "switch.p2_red_dot": {
           "state": "off",
           "key": "ir_led_global",
           "attributes": {
-            "friendly_name": "P2 Red dot"
+            "friendly_name": "P2 Red dot",
+            "icon": "mdi:led-off"
           }
         },
         "switch.p2_buzzer": {
@@ -413,7 +437,8 @@
           "key": "buzzer",
           "category": "config",
           "attributes": {
-            "friendly_name": "P2 Buzzer"
+            "friendly_name": "P2 Buzzer",
+            "icon": "mdi:volume-high"
           }
         },
         "switch.p2_exhaust_setting": {
@@ -421,7 +446,8 @@
           "key": "exhaust_fan_setting",
           "category": "config",
           "attributes": {
-            "friendly_name": "P2 Exhaust fan"
+            "friendly_name": "P2 Exhaust fan",
+            "icon": "mdi:fan-chevron-up"
           }
         },
         "select.p2_flame_level": {
@@ -433,7 +459,8 @@
             "options": [
               "low",
               "high"
-            ]
+            ],
+            "icon": "mdi:fire-alert"
           }
         },
         "number.p2_laser_x": {
@@ -445,7 +472,8 @@
             "max": 610,
             "step": 0.1,
             "unit_of_measurement": "mm",
-            "mode": "box"
+            "mode": "box",
+            "icon": "mdi:arrow-left-right"
           }
         },
         "number.p2_laser_y": {
@@ -457,28 +485,32 @@
             "max": 305,
             "step": 0.1,
             "unit_of_measurement": "mm",
-            "mode": "box"
+            "mode": "box",
+            "icon": "mdi:arrow-up-down"
           }
         },
         "button.p2_move": {
           "state": "unknown",
           "key": "move_laser",
           "attributes": {
-            "friendly_name": "P2 Move laser"
+            "friendly_name": "P2 Move laser",
+            "icon": "mdi:arrow-all"
           }
         },
         "button.p2_home": {
           "state": "unknown",
           "key": "home_laser_head",
           "attributes": {
-            "friendly_name": "P2 Home laser head"
+            "friendly_name": "P2 Home laser head",
+            "icon": "mdi:home-import-outline"
           }
         },
         "button.p2_wake": {
           "state": "unknown",
           "key": "wake",
           "attributes": {
-            "friendly_name": "P2 Wake"
+            "friendly_name": "P2 Wake",
+            "icon": "mdi:sleep-off"
           }
         },
         "update.p2_firmware": {
@@ -497,7 +529,8 @@
             "supported_color_modes": [
               "brightness"
             ],
-            "brightness": 200
+            "brightness": 200,
+            "icon": "mdi:page-layout-sidebar-right"
           }
         },
         "light.p2_fill_left": {
@@ -507,7 +540,8 @@
             "friendly_name": "P2 Fill light left",
             "supported_color_modes": [
               "brightness"
-            ]
+            ],
+            "icon": "mdi:page-layout-sidebar-left"
           }
         }
       }
@@ -541,7 +575,8 @@
               "sync_to_mode",
               "process_on_slats",
               "custom"
-            ]
+            ],
+            "icon": "mdi:crop"
           }
         },
         "number.p2_thickness": {
@@ -553,14 +588,16 @@
             "max": 50,
             "step": 0.1,
             "unit_of_measurement": "mm",
-            "mode": "box"
+            "mode": "box",
+            "icon": "mdi:format-line-weight"
           }
         },
         "button.p2_measure": {
           "state": "unknown",
           "key": "measure_thickness_or_distance",
           "attributes": {
-            "friendly_name": "P2 Overview camera Measure thickness or distance"
+            "friendly_name": "P2 Overview camera Measure thickness or distance",
+            "icon": "mdi:ruler"
           }
         },
         "sensor.p2_measured": {
@@ -568,7 +605,8 @@
           "key": "measured_thickness_or_distance",
           "attributes": {
             "friendly_name": "P2 Overview camera Measured thickness or distance",
-            "unit_of_measurement": "mm"
+            "unit_of_measurement": "mm",
+            "icon": "mdi:format-line-weight"
           }
         },
         "select.p2_mode": {
@@ -580,7 +618,8 @@
               "process_on_slats",
               "honeycomb_panel",
               "slats_removed"
-            ]
+            ],
+            "icon": "mdi:layers-outline"
           }
         },
         "number.p2_overview_crop_width": {
@@ -671,7 +710,8 @@
               "style": "solid",
               "icon": "mdi:crosshairs",
               "size": 10
-            }
+            },
+            "icon": "mdi:crosshairs"
           }
         },
         "switch.p2_overview_slats": {
@@ -707,7 +747,8 @@
               "style": "solid",
               "icon": null,
               "size": null
-            }
+            },
+            "icon": "mdi:view-parallel-outline"
           }
         },
         "select.p2_overview_overlays": {
@@ -719,14 +760,16 @@
             "options": [
               "integration",
               "card"
-            ]
+            ],
+            "icon": "mdi:image-edit-outline"
           }
         },
         "switch.p2_overview_close": {
           "state": "off",
           "key": "overlay_close_camera",
           "attributes": {
-            "friendly_name": "P2 Overview camera Close camera"
+            "friendly_name": "P2 Overview camera Close camera",
+            "icon": "mdi:picture-in-picture-bottom-right"
           }
         }
       }
@@ -759,7 +802,8 @@
               "uncropped",
               "studio",
               "custom"
-            ]
+            ],
+            "icon": "mdi:crop"
           }
         },
         "number.p2_close_crop_width": {
@@ -814,7 +858,8 @@
             "supported_color_modes": [
               "brightness"
             ],
-            "brightness": 90
+            "brightness": 90,
+            "icon": "mdi:light-recessed"
           }
         },
         "number.p2_close_exposure": {
@@ -842,14 +887,16 @@
           "state": "off",
           "key": "overlay_studio",
           "attributes": {
-            "friendly_name": "P2 Close camera Studio"
+            "friendly_name": "P2 Close camera Studio",
+            "icon": "mdi:monitor-screenshot"
           }
         },
         "switch.p2_close_custom": {
           "state": "on",
           "key": "overlay_custom",
           "attributes": {
-            "friendly_name": "P2 Close camera Custom"
+            "friendly_name": "P2 Close camera Custom",
+            "icon": "mdi:crop-free"
           }
         }
       }

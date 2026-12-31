@@ -326,7 +326,7 @@ export class XtoolCameras extends XtoolFeature {
         },
         {
           name: "full_width", label: "Full width",
-          helper: "The features sit beside the title in two columns. On: the picture stretches across both. Off: it takes one column, and the next feature sits beside it.",
+          helper: "The features sit below the title in two columns. On: the picture stretches across both. Off: it takes one column, and the next feature sits beside it.",
           selector: { boolean: {} },
         },
       ];

@@ -87,11 +87,13 @@
   const p2Full = { entity: p2, features: ["job", "controls", "configuration", "safety", "lights", "position"].map((name) => ({ type: `custom:xtool-${name}` })) };
   gallery(() => [
     { name: "theme, F2 Ultra UV", config: { ...f2Full, style: { model: "none" } } },
+    { name: "F2 Ultra UV, collapsed", config: { ...f2Full, views: { card_load: "collapsed" } } },
     { name: "F2 Ultra UV", config: f2Full },
     // Icons and names, one feature on each card so that the names have room
     ...[["controls", ["power", "exhaust_fan", "fill_light_front", "red_dot"]], ["safety", ["flame_alarm", "stops_when_moved", "safety_key"]]]
       .map(([name, controls]) => ({ name: `F2 Ultra UV, names, ${name}`, config: { entity: f2, features: [{ type: `custom:xtool-${name}`, show: "both", controls }] } })),
     { name: "theme, P2, processing", config: { ...p2Full, style: { model: "none" } } },
+    { name: "P2, processing, collapsed", config: { ...p2Full, views: { card_load: "collapsed" } } },
     { name: "P2, processing", config: p2Full },
     { name: "P2, flat", config: { ...p2Full, features_options: { style: "flat" } } },
   ]);
