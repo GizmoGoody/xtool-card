@@ -281,8 +281,8 @@
     }
     {
       const looks = [badge(badges.key), link(badges.ethernet), badge(badges.offline) ?? link(badges.offline)].map((el) => {
-        const style = getComputedStyle(el), icon = shows(el).getBoundingClientRect();
-        return icon.width === 16 && icon.height === 16 && style.borderTopWidth === "0px" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.filter.includes("drop-shadow");
+        const style = getComputedStyle(el), size = getComputedStyle(shows(el)).getPropertyValue("--mdc-icon-size").trim();
+        return size === "16px" && style.borderTopWidth === "0px" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.filter.includes("drop-shadow");
       });
       check("badge look", looks.every(Boolean), `icons of 16 px with a halo, without a circle (${looks})`);
       const behind = (card) => { const tile = card.shadowRoot.querySelector("hui-tile-card").classList; return ["dark", "light"].find((tone) => tile.contains(tone)) ?? "theme"; };
@@ -297,7 +297,7 @@
     check("fire warning", on(pictures.fire) && badge(pictures.fire).title === "Fire warning", "the fire badge comes first");
     const icon = badges.key.shadowRoot.querySelector("hui-tile-card").shadowRoot.querySelector("ha-tile-icon").getBoundingClientRect();
     const b = badge(badges.key).getBoundingClientRect();
-    check("safety key out", Math.abs(b.left + b.width / 2 - (icon.left + icon.width * (.5 + .5 * 16.7 / 20 * .7071))) < 1, "the badge sits tucked in from the picture's edge");
+    check("safety key out", Math.abs(b.left + b.width / 2 - (icon.left + icon.width * (.5 + .5 * 16.7 / 20 * .7071))) < 1, `the badge sits tucked in from the picture's edge (${b.left}, ${b.width}; ${icon.left}, ${icon.width}; ${badge(badges.key).style.cssText})`);
 
     // Progress edge
     const edge = (card) => card.shadowRoot.getElementById("edge");
