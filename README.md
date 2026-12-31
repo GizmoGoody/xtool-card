@@ -1,4 +1,4 @@
-# xTool Card
+# xTool card
 
 ![xTool](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/xtool-card.png)
 
@@ -47,10 +47,10 @@ The card is published only as pre-releases, so turn on pre-releases for it befor
 1. Go to **Settings** → **Marketplace**. On the first visit, select **I understand the risks and agree**.
 2. In the upper-right corner, select **Add from link**, enter `GizmoGoody/xtool-card` under **GitHub link**, and select **Add**. If asked for the type, choose the dashboard type.
 3. Turn on pre-releases for the card:
-   1. Go to **Settings** → **Devices & services** → **Marketplace**, and open the **xTool Card** device.
+   1. Go to **Settings** → **Devices & services** → **Marketplace**, and open the **xTool card** device.
    2. The **Pre-release** switch is disabled at first. Under **Controls**, select **+1 entity not shown**, select **Pre-release**, select the gear icon, turn on **Enabled**, and select **Update**.
    3. Wait about 30 seconds for Home Assistant to enable it, then turn the **Pre-release** switch on.
-4. Go back to **Settings** → **Marketplace**, open **xTool Card**, and select **Install**. Check that the version is the latest pre-release (for example 0.1.0-alpha.3), then select **Install** again in the dialog.
+4. Go back to **Settings** → **Marketplace**, open **xTool card**, and select **Install**. Check that the version is the latest pre-release (for example 0.1.0-alpha.3), then select **Install** again in the dialog.
 5. Reload the browser page (in the Companion app, pull down to refresh).
 
 The Marketplace adds the card to **Settings** → **Dashboards** → **Resources** for you. To add the card, edit a dashboard, select **Add card**, and search for **xTool**.

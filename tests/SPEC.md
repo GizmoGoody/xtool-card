@@ -11,6 +11,7 @@ Every behavior has an ID. Each check is named by its subject (for example "camer
 The tests are in two places:
 - **Browser pages, `tests/browser/*.html`:**
   - They load the built card, with stand-ins for the parts of the Home Assistant frontend that the card uses. The stand-ins, the check tools and the runner are the shared package's (`@gizmogoody/card-package`, `testing/browser`); the lasers are in `devices.js`, and the card's own helpers in `helpers.js`.
+  - `standard.html` runs the checks every card of the owner takes (STD-1 to STD-12, in the package's `standard.js`).
   - To run them: `npm run test:browser`.
 - **Unit tests, `tests/unit/*.test.ts`:**
   - They check the parts of the card that need no page.
