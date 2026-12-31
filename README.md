@@ -14,8 +14,8 @@ The card needs the [xTool integration](https://github.com/thecodingdad/ha-xtool)
 
 | F2 Ultra UV | P2 |
 | --- | --- |
-| ![F2 Ultra UV, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-collapsed.png) | ![P2, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-collapsed.png) |
-| ![F2 Ultra UV, expanded, with its camera](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-expanded.png) | ![P2, expanded, with its camera and overlays](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-expanded.png) |
+| ![F2 Ultra UV, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-collapsed.png) | ![P2, processing, collapsed](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-collapsed.png) |
+| ![F2 Ultra UV, expanded](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/f2-ultra-uv-expanded.png) | ![P2, processing, expanded](https://raw.githubusercontent.com/GizmoGoody/xtool-card/main/docs/screenshots/p2-expanded.png) |
 
 > [!WARNING]
 > **Alpha developmental software. Use with caution.** This card can expose controls for xTool machines. Check every control and entity on your machine before relying on it, and keep the manufacturer's safety procedures in place.
@@ -174,7 +174,7 @@ Some have options of their own:
 | Job | `ask_before_cancelling` | `true` | Asks before the job is cancelled. |
 | Controls | `animate_fan` | `true` | A fan's icon turns while the fan runs. |
 | Safety | `disabled_color` | `error` | The color of a check that is off, and of a safety key, lid or baseplate that is not safe. |
-| Lights, Cameras | `off_at_minimum` | `true` | A light's slider at its lowest turns the light off. |
+| Lights, Cameras | `off_at_minimum` | `false` | `true`: moving a light's slider to its minimum turns the light off. |
 | Cameras | `camera` | The laser's first camera | The camera shown first. |
 | Cameras | `camera_view` | `auto` | How the picture of the laser's cameras is shown: `auto` or `live`. |
 | Cameras | `additional_camera` | None | A camera from another integration, shown with the laser's cameras: `entity`, `exposure` (the number Exposure changes while it is shown) and `view` (`auto` or `live`). The card crops its picture. |
