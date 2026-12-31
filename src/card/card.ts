@@ -6,9 +6,9 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { CARD_TYPE, cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
 import {
-  adopt, amongFeatures, boxIn, cardActionFrom, CardMemory, featurePlaces, featureRadius, featuresIn, findAllDeep, findDeep, groupOf, iconBadge, iconBadgeStyles, InnerTile,
-  nextView, placeIconBadges, sameValues, sheetOf, showsConnection, StatesProvider, statesWith, VIEWS, type BadgeSurface, type Config, type HassEntity,
-  type HomeAssistant, type IconBadge, type TileCard, type View,
+  adopt, amongFeatures, barColor, boxIn, cardActionFrom, CardMemory, featurePlaces, featureRadius, featuresIn, findAllDeep, findDeep, groupOf, iconBadge, iconBadgeStyles, InnerTile,
+  nextView, placeIconBadges, ProgressBorder, progressStyles, sameValues, sheetOf, showsConnection, StatesProvider, statesWith, VIEWS, type BadgeSurface, type Config, type HassEntity,
+  type HomeAssistant, type IconBadge, type ProgressDraw, type TileCard, type View,
 } from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
@@ -19,8 +19,8 @@ import { checkFeatures, FEATURE_TAGS } from "../features";
 import { XtoolControls, XtoolJob } from "../features/keyed";
 import { CHANNEL_PAD, FLAT, glassReflections, LOOKS, TONE, WINDOW_MARGIN, type Look } from "./looks";
 import {
-  BADGE_RING, badgeOptions, BAR_DIRECTION, checkConfig, compactEmpty, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, INTERACTIONS, minimal, PART_ATTRIBUTES,
-  PREVIEW_VIEW, PROGRESS_DEFAULTS, progressOptions, sensorAttributes, styleOf, styleOptions, tileConfig, TRACK, viewChanges, viewOptions, xtoolStatusSensors,
+  BADGE_RING, badgeOptions, checkConfig, compactEmpty, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, INTERACTIONS, minimal, PART_ATTRIBUTES,
+  PREVIEW_VIEW, progressEntities, progressOf, progressVisibility, sensorAttributes, styleOf, styleOptions, tileConfig, viewChanges, viewOptions, xtoolStatusSensors,
 } from "./options";
 import { reducedMotion, statePicture } from "./picture";
 import { cardStyles, HA_CONTROL_SHEET, LIGHT_SHEET } from "./styles";
@@ -76,8 +76,11 @@ function loadAlert(): void {
 let lightSheet: CSSStyleSheet | undefined;
 let plainSheet: CSSStyleSheet | undefined;
 
+// The sample job the progress edge shows while editing, for a laser with no job (%)
+const PREVIEW_PERCENT = 75;
+
 export class XtoolCard extends LitElement {
-  static override styles = [cardStyles, iconBadgeStyles];
+  static override styles = [cardStyles, progressStyles, iconBadgeStyles];
 
   private _config?: Config;
   // The style shown: the one chosen, or the laser model's once Home Assistant is known
@@ -126,6 +129,7 @@ export class XtoolCard extends LitElement {
   private _settling = false;
   private _settleUntil = 0;
   private _badgeRetry = false;
+  private _progress = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".over"));
 
   static getConfigElement(): HTMLElement {
     return document.createElement(EDITOR_TYPE);
@@ -190,8 +194,11 @@ export class XtoolCard extends LitElement {
     const style = styleOf(this._config, hass);
     const restyled = style !== this._style;
     this._style = style;
+    // The edge's visibility conditions can follow any entity, so they get every update
+    this._progress.watch(progressVisibility(this._config, hass), hass, !!this._preview);
+    const edgeChanged = progressEntities(this._config).some((id) => before?.states[id] !== hass.states[id]);
     // Nothing of this laser changed: the tile and its features have nothing new to show
-    if (this._tile && !changedFor(before, hass, this._config.entity)) {
+    if (this._tile && !edgeChanged && !changedFor(before, hass, this._config.entity)) {
       if (restyled) this._refresh();
       return;
     }
@@ -225,6 +232,7 @@ export class XtoolCard extends LitElement {
     this._preview = value;
     this._innerTile.preview = value;
     if (!this._config || !value === !was) return;
+    this.requestUpdate();
     this._setView(value ? PREVIEW_VIEW.get(this._config.entity) ?? "expanded" : this._dashboardView(), false);
   }
 
@@ -296,13 +304,14 @@ export class XtoolCard extends LitElement {
     this.toggleAttribute("noted", noted);
     if (noted) loadAlert();
     const ready = !!this._hass && !!this._job;
+    this._progress.watch(progressVisibility(this._config, this._hass), this._hass, !!this._preview);
     // What is behind the badges, for their halo: the theme's card, or the style's body
     const surface = (TONE[this._style] ?? "theme") as BadgeSurface;
     return html`${noted ? html`<ha-alert alert-type="info">${COMPACT_NOTE}</ha-alert>` : nothing}
       <div class="frame" @pointerdown=${this._pointerDown} @ll-custom=${this._interaction}>
         <div class="clip under"><div id="body"></div><div id="window"></div><div id="areas"></div></div>
         ${this._tile ?? nothing}
-        <div class="clip over"><div id="edge"><div class="sweep"></div></div><span id="pct"></span></div>
+        <div class="over">${this._progress.render(this._edge())}</div>
         ${iconBadge("attention", ready ? this._statusBadge() : undefined, surface)}
         ${iconBadge("connection", ready ? this._connectionBadge() : undefined, surface)}
       </div>`;
@@ -316,7 +325,6 @@ export class XtoolCard extends LitElement {
     this._frame?.classList.toggle("off", this._job?.phase === "off");
     this._placeBadges();
     this._updateLight();
-    this._updateEdge();
     this._layout();
   }
 
@@ -549,70 +557,19 @@ export class XtoolCard extends LitElement {
     tile.setAttribute("xtool-light", light[1]);
   }
 
-  /** The progress edge, as configured, for the job's phase. */
-  private _updateEdge(): void {
-    const edge = this._part("#edge"), pct = this._part("#pct");
-    const p = progressOptions(this._config);
+  /**
+   * The progress edge for the job now: its progress (finished: full; none
+   * for a laser that does not report it) and its color. While the card is
+   * edited, a laser with no job shows a sample job, so the edge's options
+   * can be seen, as Home Assistant shows a hidden card while editing.
+   */
+  private _edge(): ProgressDraw | undefined {
     const job = this._job;
-    const showWhile: string[] = Array.isArray(p.show_while) ? p.show_while : PROGRESS_DEFAULTS.show_while;
-    edge.className = "";
-    edge.removeAttribute("style");
-    pct.className = "";
-    if (!job || p.edge === "none" || !showWhile.includes(job.phase)) return;
-    const value = job.phase === "finished" ? 1 : job.value;
-    const determinate = value !== undefined;
-    const color = this._edgeColor(p.color, job, value);
-    const thickness = Math.max(1, Math.min(24, Number(p.thickness) || PROGRESS_DEFAULTS.thickness));
-    const clamp = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : d);
-    let start = clamp(p.starts_at, 0), end = clamp(p.ends_at, 100);
-    if (start > end) [start, end] = [end, start];
-    const counter = p.direction === "counterclockwise";
-    edge.classList.add("on");
-    if (!determinate) edge.classList.add("indeterminate");
-    if (p.edge === "around") {
-      edge.classList.add("around");
-      edge.style.padding = `${thickness}px`;
-      if (!determinate) {
-        edge.style.background = color;
-      } else {
-        const deg = Math.round(value! * 36000) / 100;
-        edge.style.background = counter
-          ? `conic-gradient(from 0deg, ${TRACK} 0deg ${360 - deg}deg, ${color} ${360 - deg}deg 360deg)`
-          : `conic-gradient(from 0deg, ${color} 0deg ${deg}deg, ${TRACK} ${deg}deg 360deg)`;
-      }
-    } else {
-      const horizontal = p.edge === "top" || p.edge === "bottom";
-      edge.classList.add(horizontal ? "horizontal" : "vertical");
-      const place = ({
-        top: `top: 0; left: 0; right: 0; height: ${thickness}px;`,
-        bottom: `bottom: 0; left: 0; right: 0; height: ${thickness}px;`,
-        left: `top: 0; bottom: 0; left: 0; width: ${thickness}px;`,
-        right: `top: 0; bottom: 0; right: 0; width: ${thickness}px;`,
-      } as Record<string, string>)[p.edge];
-      const direction = BAR_DIRECTION[p.edge][counter ? "counterclockwise" : "clockwise"];
-      // Rounded: 100 * 0.42 is 42.00000000000001 in floating point
-      const stop = Math.round((start + (end - start) * (value ?? 0)) * 100) / 100;
-      const background = determinate
-        ? `linear-gradient(${direction}, ${TRACK} 0%, ${TRACK} ${start}%, ${color} ${start}%, ${color} ${stop}%, ${TRACK} ${stop}%, ${TRACK} 100%)`
-        : TRACK;
-      edge.style.cssText = `${place} background: ${background}; transition: background 3s linear;`;
-      edge.querySelector<HTMLElement>(".sweep")!.style.background = color;
-    }
-    if (p.show_percentage && determinate) {
-      pct.classList.add("on");
-      pct.textContent = `${Math.round(value! * 100)}%`;
-      pct.style.color = color;
-    }
-  }
-
-  private _edgeColor(spec: string | undefined, job: Job, value?: number): string {
-    if (spec === "thresholds" && value !== undefined) {
-      if (value > 0.6) return "var(--success-color, #43a047)";
-      if (value > 0.2) return "var(--warning-color, #ffa600)";
-      return "var(--error-color, #db4437)";
-    }
-    if (!spec || spec === "state" || spec === "thresholds") return phaseColor(job.phase, job.profile.laser) ?? "";
-    return cssColor(spec);
+    if (!job) return undefined;
+    const options = progressOf(this._config, this._hass);
+    const sample = !!this._preview && !job.working && job.phase !== "finished";
+    const percent = sample ? PREVIEW_PERCENT : job.phase === "finished" ? 100 : job.value === undefined ? undefined : job.value * 100;
+    return { options, percent, color: barColor(options, percent, phaseColor(sample ? "processing" : job.phase, job.profile.laser) ?? "") };
   }
 
   private _layout(): void {

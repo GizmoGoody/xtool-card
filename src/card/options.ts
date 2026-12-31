@@ -2,13 +2,14 @@
 // from them, and the configuration as the editor saves it.
 import { DOMAIN, ENABLED_COLOR } from "../const";
 import {
-  cardLoadOption, checkGroup, checkInteractions, checkOptions, connectionBadgeOption, doesAny, domainOf, featuresIn, featuresStyleOption, groupOf,
-  inCompact, isGroup, minimalInteractions, minimalOptions, minimalTile, optionsOf, same, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
-  type Config, type HomeAssistant, type Interactions, type OptionGroups, type View,
+  barEntities, cardLoadOption, checkGroup, checkInteractions, checkOptions, checkProgress, connectionBadgeOption, doesAny, domainOf, featuresIn, featuresStyleOption, groupOf,
+  inCompact, minimalInteractions, minimalOptions, minimalProgress, minimalTile, optionsOf, progressOptions, readEntities, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
+  type Config, type HomeAssistant, type Interactions, type OptionGroups, type ProgressOptions, type View,
 } from "@gizmogoody/card-package";
 import { fitsBesideTitle, minimalFeatures } from "../features";
 import { SAFETY_CHECKS } from "../machine/controls";
-import { deviceOf } from "../machine/device";
+import { deviceOf, statusOf } from "../machine/device";
+import { PHASES } from "../machine/models";
 import { checkOverlayStyles, ownStyles } from "../machine/overlays";
 import { ROLES } from "../machine/roles";
 import { DEFAULT_REFLECTIONS, LOOKS, STYLES } from "./looks";
@@ -91,26 +92,26 @@ export const statusBadgesOf = (hass: HomeAssistant | undefined, entityId?: strin
 export const defaultStatusBadges = (hass: HomeAssistant | undefined, entityId?: string): string[] =>
   DEFAULT_STATUS_BADGES.filter((id) => statusBadgesOf(hass, entityId).some(([badge]) => badge === id));
 
-export const EDGES: [string, string][] = [["none", "None"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["around", "Around the card"]];
-export const DIRECTIONS: [string, string][] = [["clockwise", "Clockwise"], ["counterclockwise", "Counterclockwise"]];
-export const SHOW_WHILE: [string, string][] = [["processing", "Processing"], ["paused", "Paused"], ["framing", "Framing"], ["finished", "Finished"], ["error", "Error"]];
-export const PROGRESS_DEFAULTS: Config = {
-  edge: "top", thickness: 4, starts_at: 0, ends_at: 100, direction: "clockwise", color: "state",
-  show_percentage: false, show_while: ["processing", "paused"],
-};
-// Which way a bar fills, by edge and direction: clockwise runs around the card
-export const BAR_DIRECTION: Record<string, Record<string, string>> = {
-  top: { clockwise: "to right", counterclockwise: "to left" },
-  bottom: { clockwise: "to left", counterclockwise: "to right" },
-  left: { clockwise: "to top", counterclockwise: "to bottom" },
-  right: { clockwise: "to bottom", counterclockwise: "to top" },
-};
-export const TRACK = "var(--disabled-color, rgba(127, 127, 127, .35))";
+// The progress edge: the shared package's progress bar, with the card's own defaults
+export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", color: "state" } as const;
+// The Status sensor's states the progress edge shows in, unless its visibility says otherwise
+export const PROGRESS_STATES = [...PHASES.processing, ...PHASES.paused];
+/** The progress edge's options now: those set to an entity read from its state, and the defaults filled in. */
+export const progressOf = (config?: Config, hass?: HomeAssistant): ProgressOptions =>
+  progressOptions(readEntities(groupOf(config, "progress_edge"), hass), PROGRESS_DEFAULTS as Config);
+/** The entities the progress edge's options are set to, so the card updates when one changes. */
+export const progressEntities = (config?: Config): string[] => barEntities(groupOf(config, "progress_edge"));
+
+/** The progress edge's visibility conditions: as given (none: always), or while the laser is processing or paused. */
+export function progressVisibility(config?: Config, hass?: HomeAssistant): unknown[] {
+  const given = groupOf(config, "progress_edge").visibility;
+  if (Array.isArray(given)) return given;
+  const entity = statusOf(hass, config?.entity) ?? config?.entity;
+  return entity ? [{ condition: "state", entity, state: PROGRESS_STATES }] : [];
+}
 
 // Where the badges sit, as a share of the picture's radius (the same spacing as the SVS card's)
 export const BADGE_RING = 16.7 / 20;
-
-export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAULTS, ...(config?.progress_edge ?? {}) });
 
 /** The card's style: the model chosen, else the laser's own (none until Home Assistant is known). */
 export const styleOf = (config: Config | undefined, hass?: HomeAssistant): string =>
@@ -184,11 +185,7 @@ export function checkConfig(config: Config): void {
   checkInteractions(config, INTERACTIONS);
   checkGroup({ status_light: config.status_light }, { status_light: { type: "boolean" } });
   checkOverlayStyles(config.overlay_styles);
-  if (config.progress_edge !== undefined && !isGroup(config.progress_edge)) {
-    throw new Error("progress_edge must be a set of options, such as edge: top");
-  }
-  const edge = progressOptions(config).edge;
-  if (!EDGES.some(([id]) => id === edge)) throw new Error(`Unknown progress edge: ${edge}`);
+  checkProgress(config.progress_edge, "progress_edge", ["state"], true);
 }
 
 // The card's defaults for the tile card's options it sets otherwise
@@ -263,11 +260,9 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
     ? { ...config, features_options: { ...config.features_options, enabled_color: undefined } } : config;
   const c = minimalOptions(given, cardGroups(hass));
   if (c.status_light !== false) delete c.status_light;
-  if (c.progress_edge && typeof c.progress_edge === "object") {
-    const edge = Object.fromEntries(Object.entries(c.progress_edge).filter(([key, value]) => !same(value, PROGRESS_DEFAULTS[key])));
-    if (Object.keys(edge).length) c.progress_edge = edge;
-    else delete c.progress_edge;
-  }
+  const edge = minimalProgress(c.progress_edge, PROGRESS_DEFAULTS as Config);
+  if (edge) c.progress_edge = edge;
+  else delete c.progress_edge;
   if (hass && Array.isArray(c.features)) c.features = minimalFeatures(c.features, hass, c.entity);
   const styles = ownStyles(c.overlay_styles);
   if (styles) c.overlay_styles = styles;

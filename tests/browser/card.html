@@ -63,13 +63,15 @@
 
   // The progress edge
   const edges = {
-    sweep: addCard("no progress sensor: sweep", {}, { hass: f2("processing") }),
-    top: addCard("progress 42 on top, with percentage", { entity: "sensor.p2_status", progress_edge: { show_percentage: true } }, { hass: p2("processing") }),
+    unknown: addCard("no progress sensor", {}, { hass: f2("processing") }),
+    top: addCard("progress 42 on top, with text", { entity: "sensor.p2_status", progress_edge: { text: { enabled: true } } }, { hass: p2("processing") }),
     partial: addCard("from 10 to 90", { entity: "sensor.p2_status", progress_edge: { starts_at: 10, ends_at: 90 } }, { hass: p2("processing") }),
-    around: addCard("around", { entity: "sensor.p2_status", progress_edge: { edge: "around" } }, { hass: p2("processing") }),
-    left: addCard("left", { entity: "sensor.p2_status", progress_edge: { edge: "left", thickness: 6 } }, { hass: p2("processing") }),
-    none: addCard("edge none", { entity: "sensor.p2_status", progress_edge: { edge: "none" } }, { hass: p2("processing") }),
+    around: addCard("around", { entity: "sensor.p2_status", progress_edge: { path: "full" } }, { hass: p2("processing") }),
+    left: addCard("left", { entity: "sensor.p2_status", progress_edge: { path: "left", thickness: 6 } }, { hass: p2("processing") }),
+    none: addCard("edge turned off", { entity: "sensor.p2_status", progress_edge: { enabled: false } }, { hass: p2("processing") }),
     notWhile: addCard("not shown while idle", { entity: "sensor.p2_status" }, { hass: p2("idle") }),
+    always: addCard("always shown", { entity: "sensor.p2_status", progress_edge: { visibility: [] } }, { hass: p2("idle") }),
+    paused: addCard("paused", { entity: "sensor.p2_status" }, { hass: p2("paused") }),
     thresholds: addCard("thresholds", { entity: "sensor.p2_status", progress_edge: { color: "thresholds" } }, { hass: p2("processing") }),
   };
 
@@ -148,7 +150,7 @@
   const f2Max = {
     style: { model: "f2_ultra_uv", reflections: 4242 }, features_options: { style: "console", enabled_color: "purple", title_row: true, last_full_width: true }, status_light: true,
     badges: { status: ["alarm", "safety_key", "lid", "safety_checks", "firmware"] },
-    progress_edge: { edge: "top", thickness: 4, starts_at: 0, ends_at: 100, direction: "clockwise", color: "state", show_percentage: false, show_while: ["processing", "paused"] },
+    progress_edge: { path: "top", thickness: 4, starts_at: 0, ends_at: 100, direction: "clockwise", color: "state" },
     views: { card_load: "expanded", laser_on: "compact", laser_off: "collapsed" },
     state_content: ["state", "engraving_lens", "elapsed"], features_position: "inline",
     features: [
@@ -303,18 +305,30 @@
     check("safety key out", away.every((d) => Math.abs(d - radius * 16.7 / 20 * .7071) < 1), `the badge sits tucked in from the picture's edge (${away})`);
 
     // Progress edge
-    const edge = (card) => card.shadowRoot.getElementById("edge");
-    check("no progress sensor: sweep", edge(edges.sweep).classList.contains("indeterminate"), "the edge sweeps without a progress sensor");
-    check("progress 42 on top", edge(edges.top).style.background.includes("42%") && edge(edges.top).style.top === "0px",
-      "the top edge fills to 42%");
-    check("progress 42 on top", edges.top.shadowRoot.getElementById("pct").textContent === "42%", "the percentage is shown");
-    check("from 10 to 90", edge(edges.partial).style.background.includes("43.6%"), "the fill runs from 10% to 90% of the edge");
-    check("around", edge(edges.around).classList.contains("around") && edge(edges.around).style.background.includes("conic-gradient"),
-      "the edge runs around the card");
-    check("left", edge(edges.left).style.width === "6px" && edge(edges.left).style.left === "0px", "the left edge, 6 px thick");
-    check("edge none", !edge(edges.none).classList.contains("on"), "no edge");
-    check("not shown while idle", !edge(edges.notWhile).classList.contains("on"), "no edge while idle");
-    check("thresholds", edge(edges.thresholds).style.background.includes("--warning-color"), "42% is in the attention color");
+    const bar = (card) => card.shadowRoot.querySelector(".over .pb");
+    const fill = (card) => card.shadowRoot.querySelector(".over path.pb-fill");
+    const edgeText = (card) => card.shadowRoot.querySelector(".over .pb-text");
+    await until(() => fill(edges.top) && bar(edges.unknown) && !bar(edges.notWhile));
+    check("no progress sensor", !!deep(edges.unknown, ".pb-unknown")[0], "the whole edge pulses for a laser that does not report progress");
+    check("progress 42 on top", fill(edges.top).getAttribute("d").startsWith("M0 ") && !deep(edges.top, ".pb-unknown")[0], "along the top while the laser processes");
+    check("progress 42 on top", edgeText(edges.top)?.textContent.trim() === "42%", `the text shows the progress (${edgeText(edges.top)?.textContent})`);
+    check("progress text", !edgeText(edges.partial), "no text by default");
+    check("from 10 to 90", fill(edges.partial).getAttribute("d") !== fill(edges.top).getAttribute("d"), `the bar runs along a part of the edge (${fill(edges.partial).getAttribute("d")})`);
+    check("around", (fill(edges.around).getAttribute("d").match(/[AQC]/g) ?? []).length > 1, "the bar runs around the card's corners");
+    check("left", getComputedStyle(fill(edges.left)).strokeWidth === "6px", `the left edge, 6 px thick (${getComputedStyle(fill(edges.left)).strokeWidth})`);
+    check("edge turned off", !bar(edges.none), "no edge");
+    check("not shown while idle", !bar(edges.notWhile) && !!fill(edges.paused), "no edge while idle, and an edge while paused");
+    check("not shown while idle", !!bar(edges.always), "shown while idle with no visibility conditions");
+    const barColorOf = (card) => bar(card).outerHTML;
+    check("edge color", barColorOf(edges.top).includes("#ff7043") && barColorOf(edges.paused).includes("#f5a623") && barColorOf(edges.unknown).includes("#9b7bff"),
+      "the state's color: the laser's working color, and amber while paused");
+    check("thresholds", barColorOf(edges.thresholds).includes("--warning-color"), "42% is in the middle range, in the Warning color");
+    edges.notWhile.preview = true;
+    await until(() => fill(edges.notWhile));
+    check("edge while editing", !!fill(edges.notWhile), "shown while the card is edited, with a sample job");
+    edges.notWhile.preview = false;
+    await until(() => !bar(edges.notWhile));
+    check("edge while editing", !bar(edges.notWhile), "and hidden again after it");
 
     const inner = (card) => card.shadowRoot.querySelector("hui-tile-card");
     const frame = (card) => card.shadowRoot.querySelector(".frame");

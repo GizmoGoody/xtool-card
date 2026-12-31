@@ -109,13 +109,25 @@ The card adds these options. A name with a dot is an option in a group (`style:`
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `edge` | `top` | `none`, `top`, `bottom`, `left`, `right` or `around` (around the card). |
-| `thickness` | `4` | The bar's thickness in pixels, 1 to 24. |
-| `starts_at`, `ends_at` | `0`, `100` | Where along the edge the bar starts and ends, in percent. |
+| `enabled` | `true` | Whether there is a progress edge. |
+| `path` | `top` | `full` (the whole border), `top`, `right`, `bottom`, `left`, or `custom` (between `start` and `end`). |
+| `start_at` | `top` | With `path: full`: the side whose middle the bar starts from. |
+| `start`, `end` | `0`, `360` | With `path: custom`: the angles, in degrees clockwise from the top's middle. |
+| `starts_at`, `ends_at` | `0`, `100` | Along one side: where the bar starts and ends, in percent of the side. |
+| `thickness` | `4` | The bar's thickness in pixels, 0 to 50. |
 | `direction` | `clockwise` | `clockwise` or `counterclockwise`. |
-| `color` | `state` | `state` follows the laser's state (its working color, amber when paused, green when finished). `thresholds` is green above 60 %, amber above 20 % and red below. Or any color. |
-| `show_percentage` | `false` | Shows the job's percentage. |
-| `show_while` | `processing`, `paused` | When the bar shows: `processing`, `paused`, `framing`, `finished` and `error`. |
+| `ends` | `straight` | `straight`, `round`, or `spoke` (pointing at the card's center, with `full` and `custom`). |
+| `color` | `state` | `state` follows the laser's state (its working color, amber when paused, green when finished). `thresholds` uses the ranges below. Or any color. |
+| `thresholds` | `[{below: 20, color: error}, {below: 60, color: warning}, {color: success}]` | With `color: thresholds`: the color of the range the progress is in, lowest first. |
+| `track` | `match` | The unfilled part: `none`, `match` (the bar's color, dimmed) or `custom` (`track_color`, dimmed). |
+| `effect` | none | One effect, or a list with at most one of each kind: glow (`halo`), color (`rainbow`), rhythm (`breathe`, `flicker`) and travel (`shimmer`, `comet`, `marquee`, `pinwheel`). |
+| `rhythm_speed`, `travel_speed` | `100` | How fast the rhythm and the travel run, in percent of their normal speed. |
+| `text.enabled` | `false` | Shows the job's progress beside the bar. |
+| `text.style` | `outlined` | `outlined`, `filled` or `plain`. |
+| `text.color` | `bar` | `bar` (the bar's color) or any color. |
+| `visibility` | While processing or paused | Home Assistant's visibility conditions, as in a card's Visibility tab. `[]` shows the edge always. |
+
+The numbers and colors can also be an entity ID, whose state the edge then follows. For a laser that does not report progress, the whole edge pulses. While the dashboard is edited, the edge always shows, with a sample job when the laser has no job.
 
 ### Views
 

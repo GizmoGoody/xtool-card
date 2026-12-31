@@ -207,7 +207,7 @@ export function profileOf(model?: string | null): Profile {
 }
 
 // The status sensor's states, grouped into what the card shows
-const PHASES: Record<string, string[]> = {
+export const PHASES: Record<string, string[]> = {
   processing: ["processing", "working_api", "working_button"],
   paused: ["paused"],
   framing: ["framing", "measuring", "measure_area"],
