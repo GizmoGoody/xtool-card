@@ -46,12 +46,12 @@
     const form = editor.shadowRoot.getElementById("form");
     const styleForm = editor.shadowRoot.getElementById("style");
     const names = form.schema.map((s) => s.name);
-    check("editor", ["features_options", "badges", "progress_edge"].every((n) => names.includes(n)) && fieldOf(styleForm, "model"), `the card's options, in sections (${names.join(", ")})`);
+    check("editor", ["features_options", "badges"].every((n) => names.includes(n)) && editor.shadowRoot.querySelector("#progress-panel #progress") && fieldOf(styleForm, "model"), `the card's options, in sections (${names.join(", ")})`);
     check("editor", form.data.features_options.style === "console", "the features style is Console by default");
     const cardHelpers = [];
     const collect = (schema) => (schema ?? []).forEach((f) => { if (f.helper) cardHelpers.push(f.helper); collect(f.schema); });
-    collect([...styleForm.schema, ...form.schema]);
-    check("editor notes", cardHelpers.some((h) => h.includes("report progress")) && !cardHelpers.some((h) => /F2|P2|Ultra|deep camera/.test(h)),
+    collect([...styleForm.schema, ...form.schema, ...editor.shadowRoot.getElementById("progress").schema, ...editor.shadowRoot.getElementById("views").schema]);
+    check("editor notes", editor.shadowRoot.querySelector(".visibility .help").textContent.includes("does not report progress") && !cardHelpers.some((h) => /F2|P2|Ultra|deep camera/.test(h)),
       "no note names a model or its camera");
     check("status light", form.data.badges.status_light === true, "the status light is on by default");
     changeForm(form, { badges: { status_light: false } });
@@ -166,20 +166,33 @@
 
     // The xTool options change
     changeForm(styleForm, { model: "none" });
-    changeForm(form, { badges: { status: ["alarm"] }, progress_edge: { edge: "bottom" } });
+    changeForm(form, { badges: { status: ["alarm"] } });
+    changeForm(editor.shadowRoot.getElementById("progress"), { path: "bottom" });
     check("editor", same(fired.style, { model: "none" }) && !("features_options" in fired), "None is written (the model has a style), and no features style or reflections without an xTool style");
     check("reflections", editor.shadowRoot.getElementById("row").style.display === "none", "no Randomize reflections without a style");
-    check("editor", fired.badges.status.join() === "alarm" && same(fired.progress_edge, { edge: "bottom" }),
+    check("editor", fired.badges.status.join() === "alarm" && same(fired.progress_edge, { path: "bottom" }),
       `badges and the progress edge are saved, the edge with only the options that differ from the defaults (${JSON.stringify(fired.progress_edge)})`);
     check("editor", !fieldOf(form, "style"), "the features style is hidden");
 
+    // The progress edge's fields, and its visibility in Home Assistant's conditions editor
+    const edgeForm = editor.shadowRoot.getElementById("progress");
+    const edgeNames = edgeForm.schema.map((s) => s.name || s.schema?.map((f) => f.name).join("+")).join();
+    check("editor, progress edge", edgeNames === "enabled,path,thickness+starts_at+ends_at,direction,ends,color,track,effects,text", `the fields for one side (${edgeNames})`);
+    await until(() => editor.shadowRoot.getElementById("visibility"));
+    const conditions = editor.shadowRoot.getElementById("visibility");
+    check("editor, progress edge", same(conditions?.conditions, [{ condition: "state", entity: "sensor.f2_status", state: ["processing", "working_api", "working_button", "paused"] }]),
+      `shown while the laser is processing or paused by default (${JSON.stringify(conditions?.conditions)})`);
+    conditions.dispatchEvent(new CustomEvent("value-changed", { detail: { value: [] } }));
+    check("editor, progress edge", same(fired.progress_edge, { path: "bottom", visibility: [] }), "no conditions are saved as an empty list: always shown");
+
     // The views: their defaults, and each menu's help
-    check("editor, views", same(form.data.views, { card_load: "collapsed", laser_on: "compact", laser_off: "collapsed" }) && !("views" in fired),
+    const viewsForm = editor.shadowRoot.getElementById("views");
+    check("editor, views", same(viewsForm.data.views, { card_load: "collapsed", laser_on: "compact", laser_off: "collapsed" }) && !("views" in fired),
       `Collapsed when the card loads and when the laser turns off, Compact when it turns on, not written (${JSON.stringify(form.data.views)})`);
-    check("editor, views", ["card_load", "laser_on", "laser_off"].map((name) => fieldOf(form, name).label).join() === "When the card loads,When the laser turns on,When the laser turns off"
-      && fieldOf(form, "laser_on").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Expanded"
-      && fieldOf(form, "laser_off").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Collapsed"
-      && fieldOf(form, "laser_on").helper.includes("Compact:") && !fieldOf(form, "laser_on").helper.includes("Expanded:"), "each with its choices, and the chosen one's help");
+    check("editor, views", ["card_load", "laser_on", "laser_off"].map((name) => fieldOf(viewsForm, name).label).join() === "When the card loads,When the laser turns on,When the laser turns off"
+      && fieldOf(viewsForm, "laser_on").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Expanded"
+      && fieldOf(viewsForm, "laser_off").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Collapsed"
+      && fieldOf(viewsForm, "laser_on").helper.includes("Compact:") && !fieldOf(viewsForm, "laser_on").helper.includes("Expanded:"), "each with its choices, and the chosen one's help");
     changeForm(form, { views: { card_load: "expanded", laser_on: "none" } });
     check("editor, views", same(fired.views, { card_load: "expanded", laser_on: "none" }), `only what differs is saved (${JSON.stringify(fired.views)})`);
     changeForm(form, { views: { card_load: "collapsed", laser_on: "compact" } });
@@ -262,7 +275,7 @@
     stylesEditor.setConfig({ type: "custom:xtool-card", entity: "sensor.p2_status" });
     document.getElementById("cards").append(stylesEditor);
     await wait(100);
-    const stylesForm = stylesEditor.shadowRoot.getElementById("form");
+    const stylesForm = stylesEditor.shadowRoot.getElementById("views");
     const stylesSection = stylesForm.schema.find((s) => s.name === "overlay_styles");
     const lookSection = stylesSection?.schema.find((s) => s.name === "laser_target");
     check("overlays, style", stylesSection?.type === "expandable" && stylesSection.title === "Overlay styles" && lookSection?.type === "expandable"
@@ -279,7 +292,7 @@
       `what is changed is saved; a cleared icon is left out (${JSON.stringify(stylesFired.overlay_styles)})`);
     stylesForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...stylesForm.data, overlay_styles: { laser_target: { color: "integration" }, slat_lines: { style: "integration" } } } } }));
     check("overlays, style", !("overlay_styles" in stylesFired), "back to the integration: left out");
-    check("overlays, style", !form.schema.some((s) => s.name === "overlay_styles"), "none for a laser without a Laser target overlay");
+    check("overlays, style", !viewsForm.schema.some((s) => s.name === "overlay_styles"), "none for a laser without a Laser target overlay");
 
     // The tile card's options change
     tile.dispatchEvent(new CustomEvent("config-changed", { detail: { config: { type: "tile", entity: "sensor.f2_status", name: "Laser", show_entity_picture: true } } }));
@@ -322,6 +335,8 @@
       [{ features_options: { style: "round" } }, "Unknown features_options.style: round. Use match, flat or console"],
       [{ features_options: { last_full_width: "no" } }, "Unknown features_options.last_full_width: no. Use true or false"],
       [{ badges: { status: ["alarm", "door"] } }, "Unknown badges.status: door. Use a list of alarm, safety_key, lid, safety_checks or firmware"],
+      [{ progress_edge: { path: "around" } }, "Unknown progress_edge.path: around. Use full, top, right, bottom, left or custom"],
+      [{ progress_edge: { edge: "top" } }, "Unknown option: progress_edge.edge. Use enabled, path"],
       [{ badges: { connection: "sometimes" } }, "Unknown badges.connection: sometimes. Use true, disconnected or false"],
       [{ status_light: "blue" }, "Unknown status_light: blue. Use true or false"],
       [{ overlay_styles: { laser_target: { style: "wavy" } } }, "Unknown overlay_styles.laser_target.style: wavy. Use solid, dashed or dotted"],

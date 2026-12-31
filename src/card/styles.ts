@@ -1,5 +1,5 @@
 // The card's own look: the frame, the xTool style's body and window, the
-// features styles' patches and channels, and the progress edge.
+// features styles' patches and channels, and where the progress edge sits.
 import { css } from "lit";
 
 export const cardStyles = css`
@@ -20,7 +20,8 @@ export const cardStyles = css`
   /* Only the decorations are clipped to the rounded outline; the tile
      card is not, so its callouts can extend past the card's edge */
   .clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-  .clip.over { z-index: 2; }
+  /* The progress edge, over the card; not clipped, so its Halo shows outside the card */
+  .over { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; }
   /* No divider between features side by side (a theme can set one) */
   .tile { position: relative; display: block; height: 100%; --ha-card-feature-divider: none; }
 
@@ -68,35 +69,6 @@ export const cardStyles = css`
       inset 0 2px 3px rgba(0, 0, 0, .55), inset 0 1px 1px rgba(0, 0, 0, .4),
       inset 0 -1px 0 rgba(255, 255, 255, .14), 0 1px 0 rgba(255, 255, 255, .18);
   }
-
-  /* The progress edge */
-  #edge { position: absolute; display: none; overflow: hidden; }
-  #edge.on { display: block; }
-  #edge.around {
-    inset: 0; border-radius: inherit; box-sizing: border-box;
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
-  }
-  #edge .sweep { position: absolute; display: none; border-radius: 3px; }
-  #edge.indeterminate .sweep { display: block; }
-  #edge.indeterminate.horizontal .sweep { top: 0; bottom: 0; width: 30%; animation: sweep-x 2.2s ease-in-out infinite; }
-  #edge.indeterminate.vertical .sweep { left: 0; right: 0; height: 30%; animation: sweep-y 2.2s ease-in-out infinite; }
-  #edge.indeterminate.around { animation: pulse 2s ease-in-out infinite; }
-  @keyframes sweep-x { from { left: -30%; } to { left: 100%; } }
-  @keyframes sweep-y { from { top: -30%; } to { top: 100%; } }
-  @keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) {
-    #edge.indeterminate .sweep, #edge.indeterminate.around { animation: none; }
-    #edge.indeterminate.horizontal .sweep { left: 35%; }
-    #edge.indeterminate.vertical .sweep { top: 35%; }
-  }
-  #pct {
-    position: absolute; right: 16px; bottom: 12px; display: none;
-    font: 700 14px/1 var(--ha-font-family-body, inherit); text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
-  }
-  #pct.on { display: block; }
 `;
 
 const ICON_PADDING = "6px";

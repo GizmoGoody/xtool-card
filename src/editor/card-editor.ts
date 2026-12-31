@@ -4,24 +4,36 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import {
-  cardLoadField, choiceHelp, connectionBadgeField, createTileEditor, deviceField, editorStyles, featuresStyleField, fieldHelper, fieldLabel, fire, fromForm,
-  groupOf, innerSection, memo, menuField, noteFeatures, productSection, select, StatesProvider, toForm, type Config, type HomeAssistant, type TileEditor,
+  bindEntities, cardLoadField, choiceHelp, connectionBadgeField, createTileEditor, deviceField, editorStyles, featuresStyleField, fieldHelper, fieldLabel, fire, fromChoose, fromForm,
+  groupOf, innerSection, loadConditionsEditor, memo, menuField, noteFeatures, productSection, PROGRESS_BINDABLE, progressFormData, progressFromForm, progressSchema,
+  StatesProvider, toChoose, toForm, type Choices, type Config, type EditorCard, type HomeAssistant, type SchemaItem, type TileEditor,
 } from "@gizmogoody/card-package";
 import { INTEGRATION, LOOK_OPTIONS, lookOf, overlayLooks, overlayStylesField, ownStyles } from "../machine/overlays";
 import { LOOKS, STYLES } from "../card/looks";
 import {
-  badgeOptions, cardGroups, DEFAULT_FEATURES_POSITION, DIRECTIONS, EDGES, featuresOptions, INTERACTIONS, LASER_OFF, LASER_ON, laserStatus, minimal, OWN_KEYS, PREVIEW_VIEW,
-  PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, statusBadgesOf, styleOf, tileConfig, viewOptions, withJobAttributes,
+  badgeOptions, cardGroups, DEFAULT_FEATURES_POSITION, featuresOptions, INTERACTIONS, LASER_OFF, LASER_ON, laserStatus, minimal, OWN_KEYS, PREVIEW_VIEW,
+  PROGRESS_DEFAULTS, progressVisibility, statusBadgesOf, styleOf, tileConfig, viewOptions, withJobAttributes,
 } from "../card/options";
 
 // The views menus' help
 const NO_CHANGE = "Do nothing: the view stays as it is.";
 const COMPACT_HELP = "Compact: shows the title row and the features chosen for the compact view.";
 
+// The progress edge's fields (the shared progress bar's), with the card's own defaults and State color
+const PROGRESS_EDITOR: EditorCard = {
+  defaults: PROGRESS_DEFAULTS as Config,
+  color: {
+    include_state: true, default_color: "state",
+    help: { state: "State: follows the laser's state (its working color while it processes, amber when paused, green when finished)." },
+  },
+};
+
 export class XtoolCardEditor extends LitElement {
   static override styles = [editorStyles, css`
     #tile { display: block; }
     .row { display: flex; align-items: center; gap: 12px; }
+    .visibility .heading { font-weight: 500; }
+    .visibility .help { margin: 4px 0 12px; color: var(--secondary-text-color); }
   `];
 
   private _hass?: HomeAssistant;
@@ -31,8 +43,18 @@ export class XtoolCardEditor extends LitElement {
   private _loading?: Promise<void>;
   private _statesProvider = new StatesProvider(this);
 
+  // Home Assistant's conditions editor, for the progress edge's visibility, once it is loaded
+  private _conditionsReady = false;
+  // Whether each of the edge's fields shows a value or an entity (see _edgeForm)
+  private _edgeChoices: Choices = {};
+  private _shownVisibility?: { key: string; conditions: unknown[] };
+
   constructor() {
     super();
+    loadConditionsEditor().then(() => {
+      this._conditionsReady = true;
+      this.requestUpdate();
+    });
     // A new editor: its preview starts expanded
     PREVIEW_VIEW.clear();
   }
@@ -114,6 +136,8 @@ export class XtoolCardEditor extends LitElement {
     const hass = this._hass;
     const model = c ? styleOf(c, hass) : "none";
     const look = LOOKS[model];
+    const edge = c ? this._edgeForm(c) : undefined;
+    const data = c ? this._data(c) : {};
     return html`
       ${deviceField({
         hass, label: "Laser",
@@ -129,7 +153,23 @@ export class XtoolCardEditor extends LitElement {
             .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._styleChanged}></ha-form>
           <div class="row" id="row" style=${look?.glare ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>`,
           { id: "style-panel" })}
-        <ha-form id="form" .hass=${hass} .schema=${c ? memo(this._schema(c, !!look)) : []} .data=${c ? this._data(c) : {}}
+        <ha-form id="form" .hass=${hass} .schema=${c ? memo(this._schema(c, !!look)) : []} .data=${data}
+          .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>
+        ${innerSection("Progress edge", html`
+          <ha-form id="progress" .hass=${hass} .schema=${edge ? memo(edge.schema) : []} .data=${edge?.data ?? {}}
+            .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._progressChanged}></ha-form>
+          <div class="visibility">
+            <div class="heading">Visibility</div>
+            <p class="help">
+              The progress edge shows when all conditions below are met. With no conditions, the edge always shows. By default,
+              the edge shows while the laser is processing or paused. For a laser that does not report progress, the whole edge
+              pulses instead of filling. While the dashboard is edited, and in this preview, the edge always shows, with a sample
+              job at 75% when the laser has no job.
+            </p>
+            ${this._conditionsReady && c ? html`<ha-card-conditions-editor id="visibility" .hass=${hass} .conditions=${this._visibility(c)}
+              @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
+          </div>`, { id: "progress-panel" })}
+        <ha-form id="views" .hass=${hass} .schema=${c ? memo(this._viewsSchema(c)) : []} .data=${data}
           .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>`)}`;
   }
 
@@ -144,7 +184,6 @@ export class XtoolCardEditor extends LitElement {
   }
 
   private _schema(c: Config, styled: boolean): Config[] {
-    const views = viewOptions(c);
     return [
       {
         type: "expandable", name: "features_options", title: "Features options",
@@ -185,31 +224,12 @@ export class XtoolCardEditor extends LitElement {
           },
         ],
       },
-      {
-        type: "expandable", name: "progress_edge", title: "Progress edge",
-        schema: [
-          { name: "edge", label: "Edge", selector: select(EDGES) },
-          {
-            type: "grid", name: "", schema: [
-              { name: "thickness", label: "Thickness (px)", selector: { number: { mode: "box", min: 1, max: 24, step: 1 } } },
-              { name: "starts_at", label: "Starts at (%)", selector: { number: { mode: "box", min: 0, max: 100, step: 1 } } },
-              { name: "ends_at", label: "Ends at (%)", selector: { number: { mode: "box", min: 0, max: 100, step: 1 } } },
-            ],
-          },
-          { name: "direction", label: "Direction", selector: select(DIRECTIONS) },
-          {
-            name: "color", label: "Color",
-            helper: "Follows the state: the laser's working color, amber when paused, green when finished. Thresholds: green above 60%, amber above 20%, red below. Or type any color.",
-            selector: select([["state", "Follows the state"], ["thresholds", "Thresholds"]], { custom_value: true }),
-          },
-          { name: "show_percentage", label: "Show the percentage", selector: { boolean: {} } },
-          {
-            name: "show_while", label: "Show while",
-            helper: "For a laser that does not report progress, the edge sweeps back and forth instead of filling.",
-            selector: { select: { multiple: true, mode: "list", options: SHOW_WHILE.map(([value, text]) => ({ value, label: text })) } },
-          },
-        ],
-      },
+    ];
+  }
+
+  private _viewsSchema(c: Config): Config[] {
+    const views = viewOptions(c);
+    return [
       {
         type: "expandable", name: "views", title: "Views",
         schema: [
@@ -235,7 +255,6 @@ export class XtoolCardEditor extends LitElement {
       features_options: featuresOptions(c),
       // The status light is the card's own option, shown with the badges
       badges: { ...toForm(badgeOptions(c, this._hass), cardGroups().badges), status_light: c.status_light !== false },
-      progress_edge: progressOptions(c),
       views: viewOptions(c),
       // Style shows Integration until one of its own is chosen
       overlay_styles: Object.fromEntries(overlayLooks(this._hass, c.entity).map((look) => [look.name,
@@ -260,10 +279,43 @@ export class XtoolCardEditor extends LitElement {
       features_options: v.features_options,
       badges: fromForm({ ...badges, status: badges.status ?? [] }, cardGroups().badges),
       status_light: status_light !== false,
-      progress_edge: { ...PROGRESS_DEFAULTS, ...(v.progress_edge ?? {}) },
       views: v.views,
       overlay_styles: ownStyles(v.overlay_styles),
     });
+  };
+
+  /**
+   * The progress edge's fields and data: each field that takes an entity is
+   * a Value or Entity field, showing the choice kept in _edgeChoices.
+   */
+  private _edgeForm(c: Config): { schema: Config[]; data: Config } {
+    const given = groupOf(c, "progress_edge");
+    const data = toChoose(progressFormData(given, PROGRESS_EDITOR), PROGRESS_BINDABLE, this._edgeChoices);
+    const fields = progressSchema(given, PROGRESS_EDITOR) as unknown as SchemaItem[];
+    return { schema: bindEntities(fields, PROGRESS_BINDABLE, this._hass, data) as Config[], data };
+  }
+
+  private _progressChanged = (ev: CustomEvent): void => {
+    ev.stopPropagation();
+    const data = fromChoose(structuredClone(ev.detail.value), PROGRESS_BINDABLE, this._edgeChoices);
+    this._update({ progress_edge: progressFromForm(data, groupOf(this._config, "progress_edge")) });
+  };
+
+  /**
+   * The progress edge's visibility conditions: the same list while they do
+   * not change, as a new one makes Home Assistant's conditions editor check
+   * every condition again.
+   */
+  private _visibility(c: Config): unknown[] {
+    const conditions = progressVisibility(c, this._hass);
+    const key = JSON.stringify(conditions);
+    if (this._shownVisibility?.key !== key) this._shownVisibility = { key, conditions };
+    return this._shownVisibility.conditions;
+  }
+
+  private _visibilityChanged = (ev: CustomEvent): void => {
+    ev.stopPropagation();
+    this._update({ progress_edge: { ...groupOf(this._config, "progress_edge"), visibility: ev.detail.value } });
   };
 
   private _update(changes: Config): void {
