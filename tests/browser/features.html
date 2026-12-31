@@ -148,7 +148,7 @@
       for (const id of ["stops_when_moved", "safety_key"]) {
         const k = dim.shadowRoot.querySelector(`[data-key="${id}"]`);
         const dimmed = id === "safety_key" ? k.classList.contains("disabled") : k.disabled;
-        check("safety", dimmed && !k.style.getPropertyValue("--c") && !k.classList.contains("fill"), `${id} ${state}: dimmed, in no state's color (${k.style.getPropertyValue("--c")})`);
+        check("safety", dimmed && !k.style.getPropertyValue("--c") && !k.hasAttribute("data-filled"), `${id} ${state}: dimmed, in no state's color (${k.style.getPropertyValue("--c")})`);
       }
     }
 
@@ -371,12 +371,12 @@
       === "error:Error:var(--error-color, var(--red-color)),warning:Warning:var(--warning-color, var(--amber-color)),success:Success:var(--success-color, var(--green-color)),info:Info:var(--info-color, var(--blue-color))",
       "Home Assistant's color picker offers the theme's Error, Warning, Success and Info colors first (its extra options)");
     const access = keyNamed(row, "access_control");
-    check("safety, access control", !access.classList.contains("fill") && access.style.getPropertyValue("--c") === "" && access.getAttribute("aria-pressed") === "false",
+    check("safety, access control", !access.hasAttribute("data-filled") && access.style.getPropertyValue("--c") === "" && access.getAttribute("aria-pressed") === "false",
       "Access control off is plain, not a red warning");
     const moved = keyNamed(row, "stops_when_moved"), flame = keyNamed(row, "flame_alarm");
-    check("safety", moved.classList.contains("fill") && moved.style.getPropertyValue("--c") === "var(--error-color, var(--red-color))" && moved.getAttribute("aria-pressed") === "false",
+    check("safety", moved.hasAttribute("data-filled") && moved.style.getPropertyValue("--c") === "var(--error-color, var(--red-color))" && moved.getAttribute("aria-pressed") === "false",
       "a check that is off is in the theme error color, else red");
-    check("safety", !flame.classList.contains("fill") && flame.style.getPropertyValue("--c") === "" && flame.getAttribute("aria-pressed") === "true",
+    check("safety", !flame.hasAttribute("data-filled") && flame.style.getPropertyValue("--c") === "" && flame.getAttribute("aria-pressed") === "true",
       "a check that is on is in the Enabled color");
     check("safety", !row.shadowRoot.querySelector(".warn, i"), "no dots");
     keyNamed(row, "stops_when_moved").click();

@@ -1,25 +1,8 @@
 // The features' look: keys, read-outs, fields, sliders and lights, as Home
 // Assistant's own features draw them, in the theme's radius and spacing.
+import { consoleKeyStyles } from "@gizmogoody/card-package";
 import { ENABLED } from "../const";
 import { ITEM_MIN } from "./rows";
-
-// Console (the xtool-console attribute): the buttons become keys that press in
-export const KEY_CSS = `
-  :host([xtool-console]) .key {
-    background-image: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%, rgba(0,0,0,.18));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 2px rgba(0,0,0,.3), 0 2px 3px rgba(0,0,0,.5);
-    transition: transform 120ms ease-in-out, box-shadow 120ms ease-in-out;
-  }
-  :host([xtool-console]) .key:not(:disabled):active,
-  :host([xtool-console]) .key:not(:disabled)[aria-pressed="true"] {
-    /* Pressed in: the same size, set lower, lit from above */
-    transform: translateY(1px);
-    background-image: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,.06) 40%, rgba(255,255,255,.1));
-    box-shadow: inset 0 3px 6px rgba(0,0,0,.55), inset 0 1px 2px rgba(0,0,0,.4), inset 0 -1px 0 rgba(255,255,255,.25);
-  }
-  /* A key that cannot be used now lies flat: not raised, and it does not press in */
-  :host([xtool-console]) .key:disabled { background-image: none; box-shadow: none; transform: none; }
-`;
 
 // The chevron under an icon: bolder than the icon font draws it
 export const CHEVRON_CSS = `
@@ -68,12 +51,13 @@ export const FEATURE_CSS = `
   /* Unavailable or unknown: as Home Assistant's own controls, in its disabled colors */
   .field.disabled { cursor: default; color: var(--disabled-text-color, #bdbdbd); }
   .field.disabled::before { background: var(--disabled-color, #bdbdbd); opacity: .2; }
-  /* A read-out: a field, tinted and its icon in its state's color */
+  /* A read-out: a field, tinted in its state's color; a warning is filled in it, as a key is */
   .field.readout { cursor: pointer; gap: 6px; padding: 0 4px; font-size: var(--ha-font-size-s, 12px); min-width: 0; }
   .field.readout::before { background: var(--c, ${ENABLED}); }
   .field.readout:focus-visible { outline: 2px solid var(--c, ${ENABLED}); outline-offset: 2px; }
   .slide { --feature-color: ${ENABLED}; }
-  .field.readout ha-state-icon { flex: none; --mdc-icon-size: 22px; color: var(--c, ${ENABLED}); }
+  .field.readout ha-state-icon { flex: none; --mdc-icon-size: 22px; }
+  .field.readout[data-filled]:not(.disabled)::before { background: var(--key-fill, var(--c, ${ENABLED})); opacity: 1; }
   .row .field.readout { flex: 1 1 0; min-width: ${ITEM_MIN.key}px; }
   /* A field to press and drag on: the page does not scroll under it */
   .field.drag { touch-action: none; cursor: move; }
@@ -86,10 +70,11 @@ export const FEATURE_CSS = `
   }
   .key::before { content: ""; position: absolute; inset: 0; background: var(--c, ${ENABLED}); opacity: .2; transition: opacity 180ms ease-in-out; }
   /* A switch that is off: Home Assistant's off color, not its own */
-  .key[aria-pressed="false"]:not(.fill)::before { background: var(--disabled-color, #bdbdbd); }
+  .key[aria-pressed="false"]:not([data-filled])::before { background: var(--disabled-color, #bdbdbd); }
   .key:hover::before { opacity: .35; }
-  .key[aria-pressed="true"]::before { opacity: 1; }
-  .key[aria-pressed="true"] { color: var(--xtool-on-color, #fff); }
+  /* On, or a safety check that is off: filled in its color, adjusted where
+     the text needs it (see fillKeys). The text stays as the other keys' */
+  .key[aria-pressed="true"]::before, .key[data-filled]::before { background: var(--key-fill, var(--c, ${ENABLED})); opacity: 1; }
   .key:focus-visible { outline: 2px solid var(--c, ${ENABLED}); outline-offset: 2px; }
   /* Unavailable or unknown (or not usable now): as Home Assistant's own
      control buttons, its disabled color behind and its disabled text color */
@@ -104,10 +89,8 @@ export const FEATURE_CSS = `
   @keyframes xtool-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  /* Filled in its color without being on: a safety check that is off */
-  .key.fill::before { opacity: 1; }
-  .key.fill { color: var(--xtool-on-color, #fff); }
-  ${KEY_CSS}
+  /* Console (the console-keys attribute): keys that press in */
+  ${consoleKeyStyles.cssText}
 `;
 
 // A light's slider (its key is a key, see FEATURE_CSS)

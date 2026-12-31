@@ -2,9 +2,9 @@
 import { html, LitElement, nothing, render, unsafeCSS, type CSSResultGroup, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { CARD_TYPE, cssColor, ENABLED, FEATURE_EDITOR_TYPE } from "../const";
+import { CARD_TYPE, cssColor, FEATURE_EDITOR_TYPE } from "../const";
 import {
-  checkGroup, entityName, faceOf, hideFeature, inCompact, minimalGroup, setCompact, showField, showOption, SHOWS, type Config, type FeatureContext, type HomeAssistant,
+  checkGroup, entityName, faceOf, fillKeys, hideFeature, inCompact, minimalGroup, setCompact, showField, showOption, SHOWS, type Config, type FeatureContext, type HomeAssistant,
   type OptionGroup,
 } from "@gizmogoody/card-package";
 import { categoryOf, controlOf, CONTROLS, present, resolved, type Control, type Moment } from "../machine/controls";
@@ -27,48 +27,6 @@ export function cardOf(el: Element): (HTMLElement & { config?: Config }) | undef
     if (node.localName === CARD_TYPE) return node as HTMLElement & { config?: Config };
   }
   return undefined;
-}
-
-/**
- * Text that reads on a filled button: dark on a light color, white on a dark
- * one. The color is the one the button actually shows (a theme variable,
- * resolved by the browser). Null while the element is not on the page.
- */
-let colorCanvas: CanvasRenderingContext2D | null | undefined;
-// Text colors found, by element and color, until the theme or the card's colors change
-let textColors = new WeakMap<Element, Map<string, string | null>>();
-export const colorsChanged = (): void => void (textColors = new WeakMap());
-export function textOn(el: HTMLElement, cssValue: string): string | null {
-  if (!el.isConnected) return null;
-  let known = textColors.get(el);
-  if (!known) textColors.set(el, (known = new Map()));
-  if (!known.has(cssValue)) known.set(cssValue, textColorOf(el, cssValue));
-  return known.get(cssValue)!;
-}
-
-function textColorOf(el: HTMLElement, cssValue: string): string | null {
-  const root = el.shadowRoot ?? el;
-  let probe = root.querySelector<HTMLElement>(":scope > .color-probe");
-  if (!probe) {
-    probe = document.createElement("span");
-    probe.className = "color-probe";
-    probe.hidden = true;
-    root.append(probe);
-  }
-  probe.style.color = "";
-  probe.style.color = cssValue;
-  const resolvedColor = getComputedStyle(probe).color;
-  if (!resolvedColor) return null;
-  colorCanvas ??= document.createElement("canvas").getContext("2d");
-  if (!colorCanvas) return null;
-  colorCanvas.fillStyle = "#000";
-  colorCanvas.fillStyle = resolvedColor;
-  const value = String(colorCanvas.fillStyle);
-  const rgb = value.startsWith("#")
-    ? value.slice(1).match(/../g)!.map((h) => parseInt(h, 16))
-    : (value.match(/[\d.]+/g) ?? ["0", "0", "0"]).map(Number);
-  const luma = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-  return luma > 0.6 ? "rgba(0, 0, 0, .85)" : "#fff";
 }
 
 export interface FeatureOption {
@@ -367,7 +325,6 @@ export class XtoolFeature extends XtoolElement {
   static override styles: CSSResultGroup = unsafeCSS(FEATURE_CSS);
 
   private _groups = new Map<string, FieldGroup>();
-  private _retry = false;
 
   _buttons(): Item[] {
     const moment = this._moment();
@@ -389,8 +346,8 @@ export class XtoolFeature extends XtoolElement {
     return key && { ...key, ...options };
   }
 
-  /** The keys with their chevrons only where they tell apart keys that look the same, and the text color on each. */
-  protected _prepare(buttons: Item[]): (string | null)[] {
+  /** The keys with their chevrons only where they tell apart keys that look the same. */
+  protected _prepare(buttons: Item[]): void {
     const display = this._display();
     const faces = buttons.map((b) => {
       const { icon: showIcon, name: showText } = showsOf(b, display);
@@ -403,32 +360,28 @@ export class XtoolFeature extends XtoolElement {
     buttons.forEach((b, i) => {
       if (b.direction && !needsDirection(faces, i)) delete b.direction;
     });
-    const colors = buttons.map((b) => textOn(this, b.color ? cssColor(b.color) : ENABLED));
-    if (colors.includes(null) && !this._retry) {
-      // Not on the page yet: the text colors are found once it is
-      this._retry = true;
-      requestAnimationFrame(() => {
-        this._retry = false;
-        this._refresh();
-      });
-    }
-    return colors;
   }
 
   protected override render(): TemplateResult {
     const buttons = this._buttons();
-    const colors = this._prepare(buttons);
+    this._prepare(buttons);
     // Nothing: no control chosen that the device has, or the feature does
     // not apply to the device as it is now
     hideFeature(this, this._empty(buttons));
     const fields = buttons.some((b) => b.field);
     for (const b of buttons) if (b.field) this._group(b.field).update(b);
     return html`<div class="row ${fields ? "flow" : ""}" role="group" aria-label=${this._type.label}>${repeat(buttons, (b) => b.key,
-      (b, i) => (b.field ? this._group(b.field).el : this._button(b, colors[i])))}</div>`;
+      (b) => (b.field ? this._group(b.field).el : this._button(b)))}</div>`;
   }
 
   protected override updated(): void {
     this._fitter.fit(this.renderRoot.querySelectorAll<HTMLElement>(".row"));
+    this.fillKeys();
+  }
+
+  /** The filled keys' colors, adjusted where the feature's one text color needs it. The card asks again when its style changes that color. */
+  fillKeys(): void {
+    fillKeys(this.renderRoot, "::before");
   }
 
   /** Whether the feature has nothing to show (see hideFeature). */
@@ -453,21 +406,12 @@ export class XtoolFeature extends XtoolElement {
    * The key once it is first drawn (later, it may no longer be in holder).
    */
   _drawKey(b: Item, holder: HTMLElement): HTMLElement | null {
-    const color = textOn(this, b.color ? cssColor(b.color) : ENABLED);
-    if (color === null && !this._retry) {
-      // Not on the page yet: the text color is found once it is
-      this._retry = true;
-      requestAnimationFrame(() => {
-        this._retry = false;
-        this._refresh();
-      });
-    }
-    render(this._button(b, color), holder);
+    render(this._button(b), holder);
     return holder.firstElementChild as HTMLElement | null;
   }
 
   /** A key, or a read-out (a state that is only shown, which looks like a field). */
-  _button(b: Item, onColor: string | null): TemplateResult {
+  _button(b: Item): TemplateResult {
     const { icon: showIcon, name: showText } = showsOf(b, this._display());
     const spin = b.spin ? { "--spin": `${b.spin}s` } : {};
     const icon = b.entity
@@ -481,21 +425,21 @@ export class XtoolFeature extends XtoolElement {
       ? html`<span class="glyph">${first}<ha-icon class="arrow" .icon=${DIRECTION_ICONS[b.direction]}></ha-icon></span>` : first;
     // With its icon alone, a key that has one shows its state in brief beside it
     const after = showIcon && showText ? text : showIcon && b.brief ? html`<span>${b.brief}</span>` : nothing;
-    const style = styleMap({ ...(b.color ? { "--c": cssColor(b.color) } : {}), ...(onColor ? { "--xtool-on-color": onColor } : {}) });
+    const style = styleMap(b.color ? { "--c": cssColor(b.color) } : {});
     const press = (ev: Event) => {
       ev.stopPropagation();
       b.action?.();
     };
     if (b.readout) {
       return html`<div class="field readout ${b.disabled ? "disabled" : ""}" tabindex="0" role="button" data-key=${b.key}
-        data-control=${b.control ?? nothing} data-min=${ITEM_MIN.key} title=${b.label ?? nothing} aria-label=${b.label ?? nothing}
+        data-control=${b.control ?? nothing} data-min=${ITEM_MIN.key} title=${b.label ?? nothing} aria-label=${b.label ?? nothing} ?data-filled=${!!b.filled}
         style=${style} .disabled=${!!b.disabled} @click=${press} @keydown=${(ev: KeyboardEvent) => {
           if (ev.key !== "Enter" && ev.key !== " ") return;
           ev.preventDefault();
           b.action?.();
         }}>${face}${after}</div>`;
     }
-    return html`<button type="button" class="key ${b.fill ? "fill" : ""}" data-key=${b.key} data-control=${b.control ?? nothing}
+    return html`<button type="button" class="key" ?data-filled=${!!b.filled} data-key=${b.key} data-control=${b.control ?? nothing}
       data-min=${ITEM_MIN.key} title=${b.label ?? nothing} aria-label=${b.label ?? nothing}
       aria-pressed=${b.pressed === undefined ? nothing : String(!!b.pressed)} ?disabled=${!!b.disabled} style=${style}
       @click=${press}>${face}${after}</button>`;
