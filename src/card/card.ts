@@ -310,8 +310,8 @@ export class XtoolCard extends LitElement {
     if (noted) loadAlert();
     const ready = !!this._hass && !!this._job;
     this._progress.watch(progressVisibility(this._config, this._hass), this._hass, !!this._preview);
-    // What is behind the badges, for their halo: the theme's card, or the style's body
-    const surface = (TONE[this._style] ?? "theme") as BadgeSurface;
+    // What is behind the badges, for their halo: the theme's card, or the style's body; bright plexi asks for a dark one
+    const surface = (LOOKS[this._style]?.halo ?? TONE[this._style] ?? "theme") as BadgeSurface;
     return html`${noted ? html`<ha-alert alert-type="info">${COMPACT_NOTE}</ha-alert>` : nothing}
       <div class="frame" @pointerdown=${this._pointerDown} @ll-custom=${this._interaction}>
         <div class="clip under"><div id="body"></div><div id="window"></div><div id="areas"></div></div>

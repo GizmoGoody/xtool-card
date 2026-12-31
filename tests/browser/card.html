@@ -93,6 +93,10 @@
     p3: addCard("p3", { style: { model: "p3" } }, { hass: f2("processing"), height: 56 }),
   };
 
+  // Both badges (the lid open, and connected) on each kind of window
+  const haloCards = Object.fromEntries(["f2_ultra_uv", "f1_ultra", "p2_grey", "p3", "none"].map((model) => [model,
+    addCard(`badges, ${model}`, { entity: "sensor.p2_status", style: { model } }, { hass: p2("idle", { "binary_sensor.p2_cover": "on" }), height: 56 })]));
+
   // The space under the title, against Home Assistant's tile card fitted to
   // its content: in every style and features style, with the features below
   // the title or the first beside it (rows: auto)
@@ -290,6 +294,11 @@
       const behind = (card) => { const tile = card.shadowRoot.querySelector("hui-tile-card").classList; return ["dark", "light"].find((tone) => tile.contains(tone)) ?? "theme"; };
       const halos = [badges.key, badges.lid, pictures.fire].map((card) => badge(card).classList.contains(behind(card)));
       check("badge look", halos.every(Boolean), `the halo follows what is behind the badge (${halos})`);
+      // On bright plexi, both badges have the dark halo, as the owner chose; the other styles follow their body
+      const surfaceOf = (el) => ["dark", "light", "theme"].filter((name) => el.classList.contains(name)).join();
+      const both = Object.entries(haloCards).map(([style, card]) => [style, [...card.shadowRoot.querySelectorAll(".icon-badge")].map(surfaceOf).join()]);
+      check("badge look", JSON.stringify(both) === JSON.stringify([["f2_ultra_uv", "dark,dark"], ["f1_ultra", "dark,dark"], ["p2_grey", "dark,dark"], ["p3", "light,light"], ["none", "theme,theme"]]),
+        `the attention and connection badges' halo in each style (${both.map((b) => b.join(": ")).join("; ")})`);
     }
     check("badges turned off", !on(badges.chosen), "no badge when none are chosen");
     check("P2 lid open", on(badges.lid) && badge(badges.lid).title === "Lid open", "the lid badge");
