@@ -27,7 +27,7 @@ The card needs the [xTool integration](https://github.com/thecodingdad/ha-xtool)
 
 This card is in **Alpha** and is being developed alongside the xTool integration. It is not yet a stable, broadly validated release.
 
-Each change is published as a new Alpha pre-release, 0.1.0-alpha.N, with a higher final number than the last. The latest one is on the [Releases](https://github.com/GizmoGoody/xtool-card/releases) page.
+Changes are published in Alpha pre-releases, 0.1.0-alpha.N, each with a higher final number than the last. The latest one is on the [Releases](https://github.com/GizmoGoody/xtool-card/releases) page.
 
 - **Developed with:**
   - xTool F2 Ultra UV
@@ -173,7 +173,7 @@ npm run test:browser # browser tests (tests/browser), on the built card
 
 The browser tests load the card in a headless browser, with stand-ins for the parts of Home Assistant's frontend it uses (an F2 Ultra UV and a P2). They need Python and Chrome, Chromium or Edge; set `CHROME` to the browser's path when it is not found. `python tests/browser/run.py reference/prototype.js` runs them on the last single-file card. [tests/SPEC.md](tests/SPEC.md) lists the behaviors they check.
 
-GitHub Actions runs every check on each push. A push to `main` also publishes an alpha pre-release.
+GitHub Actions runs every check on each push. Pushing a tag, `v` and the version in `package.json` (such as `v0.1.0-alpha.12`), publishes an alpha pre-release.
 
 ## License
 
