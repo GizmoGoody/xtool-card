@@ -74,9 +74,9 @@ They also find a few parts by their class names:
 | --- | --- | --- |
 | Y-1 | There is a style for each xTool model and each color it is sold in (COLORWAYS), and None (theme). A style has a body and a window. Every orange plexi uses the F2 Ultra UV's orange. A model with no window shows the theme's card behind the title. | card.html "styles", "f2_ultra_uv, match", editor.html "editor" |
 | Y-2 | The window covers the title row only. It keeps its height when the card expands, and its glass has a sheen and reflections set by `style.reflections` (4242 by default; Randomize reflections in the editor). A model without a window has none. | card.html "f2_ultra_uv, match", "reflections", editor.html "reflections" |
-| Y-3 | While the laser is off, only the window dims (slightly on the F2 Ultra UV), never the body. | card.html "off, p2", "off, f2_ultra_uv" |
+| Y-3 | While the laser is off, only the window dims, never the body: an orange or green window less than a dark lid, so that its dark text can be read. | card.html "off, p2", "off, f2_ultra_uv" |
 | Y-4 | Features style is Console by default: each key a key and each toggle a slide, in a channel. Flat puts a patch behind each button, Match none. No line under the title row; the theme's feature divider is off. | card.html "defaults", "p2, console", "f2_ultra_uv, flat", "no style", editor.html "editor" |
-| Y-5 | Text and disabled colors are readable on the style's tone. Number fields take the window's glass on a style, and Home Assistant's number color without one. | card.html "styles", "number fields" |
+| Y-5 | Text and disabled colors are readable on the style's tone. The title reads at 4.5:1 or better on its window: dark on orange and green, light on a dark lid. A read-out has the same backing as a key. Number fields take the window's glass on a style, and Home Assistant's number color without one. | card.html "styles", "window text", "number fields" |
 | Y-6 | The Enabled color (Info by default, then blue) is shared by every feature for keys that are on and for sliders. Red is for warnings only. | card.html "enabled color", features.html "safety" |
 | Y-7 | Corners follow the theme; a rounder theme stays as round as the collapsed card allows. | card.html "corners", real Home Assistant |
 
