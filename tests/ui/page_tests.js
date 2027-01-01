@@ -141,6 +141,7 @@
     { name: "P2, off", config: p2Off, states: unavailable("p2", "off") },
     // The Not connected badge on a light model: on orange plexi, and on a dark window with a light body
     { name: "F2 Ultra UV, unavailable", config: f2Off, states: unavailable("f2", "unavailable"), unmeasured: { ...unmeasured, selector: "ha-tile-info" } },
+    { name: "P2 (White), processing, collapsed", config: { ...p2Full, style: { model: "p2_white" }, views: { card_load: "collapsed" } } },
     { name: "P2 (White), off", config: { ...p2Off, style: { model: "p2_white" } }, states: unavailable("p2", "off") },
     { name: "P2, flat", config: { ...p2Full, features_options: { style: "flat" } } },
   ]);

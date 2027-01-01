@@ -11,8 +11,6 @@ export interface Look {
   text: string;
   ink: string;
   glare: number;
-  /** The badges' halo, where the window needs another than the body's tone gives. */
-  halo?: "dark";
   plain: boolean;
   tone: "light" | "dark";
   flat: string;
@@ -33,24 +31,23 @@ const BODIES: Record<string, { stops: string[]; metal?: boolean }> = {
 
 // A window: its glass, the title's text on it (and a number field's: ink),
 // and how strongly it reflects (see glassReflections). Every orange plexi is
-// the same orange. On the bright plexi, the badges have a dark halo: an amber
-// warning would not stand out from the orange with a light one.
+// the same orange.
 const LIGHT_TEXT = "--primary-text-color: rgba(255, 255, 255, .95); --secondary-text-color: rgba(235, 235, 240, .72)";
 const DARK_EDGE = "inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 3px 8px rgba(0, 0, 0, .6)";
-const WINDOWS: Record<string, { glass: string; edge: string; text: string; ink: string; glare: number; halo?: "dark" }> = {
+const WINDOWS: Record<string, { glass: string; edge: string; text: string; ink: string; glare: number }> = {
   orange: {
     glass: `radial-gradient(90% 120% at 50% 110%, rgba(245, 162, 26, .55) 0%, rgba(245, 162, 26, 0) 70%),
       linear-gradient(170deg, #f5a21a 0%, #e8891c 45%, #c2620f 100%)`,
     edge: "inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(90, 30, 0, .35), inset 0 3px 8px rgba(90, 30, 0, .3)",
     text: "--primary-text-color: rgba(255, 248, 240, .97); --secondary-text-color: rgba(255, 236, 220, .86); text-shadow: 0 1px 2px rgba(90, 30, 0, .55)",
-    ink: "rgba(255, 248, 240, .97)", glare: 1, halo: "dark",
+    ink: "rgba(255, 248, 240, .97)", glare: 1,
   },
   green: {
     glass: `radial-gradient(90% 120% at 50% 110%, rgba(120, 210, 80, .5) 0%, rgba(120, 210, 80, 0) 70%),
       linear-gradient(170deg, #6cc84a 0%, #4fa634 45%, #2f7a1d 100%)`,
     edge: "inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(10, 50, 0, .35), inset 0 3px 8px rgba(10, 50, 0, .3)",
     text: "--primary-text-color: rgba(245, 255, 240, .97); --secondary-text-color: rgba(230, 248, 222, .86); text-shadow: 0 1px 2px rgba(10, 50, 0, .6)",
-    ink: "rgba(245, 255, 240, .97)", glare: 1, halo: "dark",
+    ink: "rgba(245, 255, 240, .97)", glare: 1,
   },
   // A dark lid with the amber inside glowing through (the P2 and P2S)
   smoke_amber: {
@@ -89,7 +86,7 @@ export const LOOKS: Record<string, Look> = Object.fromEntries(MODEL_STYLES.map((
   const grain = body.metal ? "radial-gradient(rgba(255, 255, 255, .07) .6px, transparent .7px) 0 0 / 3px 3px, " : "";
   const look: Look = {
     body: `${grain}linear-gradient(160deg, ${light} 0%, ${base} 45%, ${dark} 100%)`,
-    glass: window.glass, edge: window.edge, text: window.text, ink: window.ink, glare: window.glare, halo: window.halo, plain: windowId === "theme",
+    glass: window.glass, edge: window.edge, text: window.text, ink: window.ink, glare: window.glare, plain: windowId === "theme",
     tone: isLight(base) ? "light" : "dark", flat: base,
   };
   return [id, look];

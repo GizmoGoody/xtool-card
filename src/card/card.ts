@@ -318,8 +318,11 @@ export class XtoolCard extends LitElement {
     this.toggleAttribute("noted", !!note);
     const ready = !!this._hass && !!this._job;
     this._progress.watch(progressVisibility(this._config, this._hass), this._hass, !!this._preview);
-    // What is behind the badges, for their halo: the theme's card, or the style's body; bright plexi asks for a dark one
-    const surface = (LOOKS[this._style]?.halo ?? TONE[this._style] ?? "theme") as BadgeSurface;
+    // What the badges sit on, for their halo and gray: the theme's card, or the style's window, which is a dark
+    // surface in every color (an amber warning would not stand out from orange plexi with a light halo). A model
+    // without a window goes by its body
+    const look: Look | undefined = LOOKS[this._style];
+    const surface: BadgeSurface = !look ? "theme" : look.plain ? look.tone : "dark";
     return html`${cardNotice([note])}
       <div class="frame" @pointerdown=${this._pointerDown} @ll-custom=${this._interaction}>
         <div class="clip under"><div id="body"></div><div id="window"></div><div id="areas"></div></div>
