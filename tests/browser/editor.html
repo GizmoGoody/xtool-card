@@ -51,6 +51,7 @@
     const cardHelpers = [];
     const collect = (schema) => (schema ?? []).forEach((f) => { if (f.helper) cardHelpers.push(f.helper); collect(f.schema); });
     collect([...styleForm.schema, ...form.schema, ...editor.shadowRoot.getElementById("progress").schema, ...editor.shadowRoot.getElementById("views").schema]);
+    check("editor", form.schema.map((s) => s.title).join() === "Features,Badges", "Features, then Badges");
     check("editor notes", editor.shadowRoot.querySelector(".visibility .help").textContent.includes("does not report progress") && !cardHelpers.some((h) => /F2|P2|Ultra|deep camera/.test(h)),
       "no note names a model or its camera");
     check("status light", form.data.badges.status_light === true, "the status light is on by default");
@@ -187,15 +188,16 @@
 
     // The views: their defaults, and each menu's help
     const viewsForm = editor.shadowRoot.getElementById("views");
-    check("editor, views", same(viewsForm.data.views, { card_load: "collapsed", laser_on: "compact", laser_off: "collapsed" }) && !("views" in fired),
-      `Collapsed when the card loads and when the laser turns off, Compact when it turns on, not written (${JSON.stringify(form.data.views)})`);
+    check("editor, views", same(viewsForm.data, { card_load: "collapsed", laser_on: "compact", laser_off: "collapsed" }) && !("views" in fired),
+      `Collapsed when the card loads and when the laser turns off, Compact when it turns on, not written (${JSON.stringify(viewsForm.data)})`);
     check("editor, views", ["card_load", "laser_on", "laser_off"].map((name) => fieldOf(viewsForm, name).label).join() === "When the card loads,When the laser turns on,When the laser turns off"
+      && fieldOf(viewsForm, "card_load").selector.select.options.map((o) => o.label).join() === "Collapsed,Compact,Expanded"
       && fieldOf(viewsForm, "laser_on").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Expanded"
       && fieldOf(viewsForm, "laser_off").selector.select.options.map((o) => o.label).join() === "Do nothing,Compact,Collapsed"
       && fieldOf(viewsForm, "laser_on").helper.includes("Compact:") && !fieldOf(viewsForm, "laser_on").helper.includes("Expanded:"), "each with its choices, and the chosen one's help");
-    changeForm(form, { views: { card_load: "expanded", laser_on: "none" } });
+    changeForm(viewsForm, { card_load: "expanded", laser_on: "none" });
     check("editor, views", same(fired.views, { card_load: "expanded", laser_on: "none" }), `only what differs is saved (${JSON.stringify(fired.views)})`);
-    changeForm(form, { views: { card_load: "collapsed", laser_on: "compact" } });
+    changeForm(viewsForm, { card_load: "collapsed", laser_on: "compact" });
     check("editor, views", !("views" in fired), "back at the defaults, the group is left out");
     // The interactions: the card's views are in the tile editor's menus
     const tapMenu = tile.field("card_tap_action"), doubleMenu = tile.field("card_double_tap_action");
@@ -206,21 +208,46 @@
     check("editor, interactions", same(fired.tap_action, { action: "view-expanded" }) && !("double_tap_action" in fired), "another choice is saved by its name");
     tile.change({ card_tap_action: "view-compact" });
     check("editor, interactions", !("tap_action" in fired), "the default is left out");
-    // Show in the compact view, in every feature's settings
+    // Show in the compact view: a switch for each feature in the Views section, Home Assistant's own included
+    const viewsEditor = document.createElement("xtool-card-editor");
+    let viewsFired;
+    viewsEditor.addEventListener("config-changed", (ev) => (viewsFired = ev.detail.config));
+    viewsEditor.hass = makeHass();
+    viewsEditor.setConfig({ type: "custom:xtool-card", entity: "sensor.f2_status", features: [{ type: "custom:xtool-job", show: "both" }, { type: "toggle" }] });
+    document.getElementById("cards").append(viewsEditor);
+    await until(() => viewsEditor.shadowRoot.querySelector("xtool-tile-card-editor"));
+    const switches = viewsEditor.shadowRoot.querySelector("#views-panel .feature-switches ha-form");
+    check("editor, compact", switches?.schema.length === 2 && switches.schema[0].label === "xTool job" && same(switches.data, { 0: false, 1: false }), `each feature by its name, off by default (${switches?.schema.map((s) => s.label).join()})`);
+    changeForm(switches, { 1: true });
+    check("editor, compact", same(viewsFired?.features, [{ type: "custom:xtool-job", show: "both" }, { type: "toggle", views: { compact: true } }]), `saved in the feature (${JSON.stringify(viewsFired?.features)})`);
+    changeForm(switches, { 0: true });
+    await wait(50);
+    const viewsTile = viewsEditor.shadowRoot.querySelector("xtool-tile-card-editor");
+    viewsTile.change({ name: "Renamed" });
+    check("editor, compact", viewsFired.name === "Renamed" && viewsFired.features.every((f) => f.views?.compact === true), "and kept when the tile card's options change");
+    // A feature's settings that were open before the switch changed: Home Assistant's copy is brought up to date
+    const stale = document.createElement("xtool-feature-editor");
+    stale.hass = makeHass();
+    stale.context = { entity_id: "sensor.f2_status" };
+    let staleFired;
+    stale.addEventListener("config-changed", (ev) => (staleFired = ev.detail.config));
+    stale.setConfig({ type: "custom:xtool-job", show: "both" });
+    await wait(0);
+    check("editor, compact", staleFired?.views?.compact === true, `an open feature's settings take the switch over (${JSON.stringify(staleFired)})`);
+    changeForm(switches, { 0: false, 1: false });
+    check("editor, compact", viewsFired.features.every((f) => !("views" in f)), "turned off, it is left out");
+    viewsEditor.remove();
+    // A feature's own settings do not have it, and keep it
     const compactEditor = document.createElement("xtool-feature-editor");
     let compactFired;
     compactEditor.addEventListener("config-changed", (ev) => (compactFired = ev.detail.config));
     compactEditor.hass = makeHass();
     compactEditor.context = { entity_id: "sensor.f2_status" };
-    compactEditor.setConfig({ type: "custom:xtool-job" });
+    compactEditor.setConfig({ type: "custom:xtool-job", views: { compact: true } });
     const compactForm = compactEditor.querySelector("ha-form");
-    check("feature, compact", compactForm.schema.at(-1).label === "Show in the compact view" && compactForm.data.compact === false, "offered, off by default");
-    changeForm(compactForm, { compact: true });
-    check("feature, compact", same(compactFired, { type: "custom:xtool-job", views: { compact: true } }), `turned on, it alone is saved (${JSON.stringify(compactFired)})`);
+    check("feature, compact", !compactForm.schema.some((s) => s.label === "Show in the compact view"), "not offered in the feature's settings");
     changeForm(compactForm, { show: "both" });
-    check("feature, compact", same(compactFired, { type: "custom:xtool-job", show: "both", views: { compact: true } }), "and kept with another change");
-    changeForm(compactForm, { compact: false, show: "icons" });
-    check("feature, compact", same(compactFired, { type: "custom:xtool-job" }), "turned off, it is left out");
+    check("feature, compact", same(compactFired, { type: "custom:xtool-job", show: "both", views: { compact: true } }), `kept with another change (${JSON.stringify(compactFired)})`);
 
     // Last feature full width: on by default, offered with the features beside the title
     const lastOption = () => fieldOf(editor.shadowRoot.getElementById("form"), "last_full_width");
@@ -275,7 +302,9 @@
     stylesEditor.setConfig({ type: "custom:xtool-card", entity: "sensor.p2_status" });
     document.getElementById("cards").append(stylesEditor);
     await wait(100);
-    const stylesForm = stylesEditor.shadowRoot.getElementById("views");
+    const stylesForm = stylesEditor.shadowRoot.getElementById("overlays");
+    const order = [...stylesEditor.shadowRoot.querySelectorAll("#style-panel, #overlays, #form, #progress-panel, #views-panel")].map((el) => el.id).join();
+    check("editor", order === "style-panel,overlays,form,progress-panel,views-panel", `Overlay styles, the card's own section, after Style (${order})`);
     const stylesSection = stylesForm.schema.find((s) => s.name === "overlay_styles");
     const lookSection = stylesSection?.schema.find((s) => s.name === "laser_target");
     check("overlays, style", stylesSection?.type === "expandable" && stylesSection.title === "Overlay styles" && lookSection?.type === "expandable"
@@ -292,7 +321,7 @@
       `what is changed is saved; a cleared icon is left out (${JSON.stringify(stylesFired.overlay_styles)})`);
     stylesForm.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...stylesForm.data, overlay_styles: { laser_target: { color: "integration" }, slat_lines: { style: "integration" } } } } }));
     check("overlays, style", !("overlay_styles" in stylesFired), "back to the integration: left out");
-    check("overlays, style", !viewsForm.schema.some((s) => s.name === "overlay_styles"), "none for a laser without a Laser target overlay");
+    check("overlays, style", !editor.shadowRoot.getElementById("overlays").schema.length, "none for a laser without a Laser target overlay");
 
     // The tile card's options change
     tile.dispatchEvent(new CustomEvent("config-changed", { detail: { config: { type: "tile", entity: "sensor.f2_status", name: "Laser", show_entity_picture: true } } }));

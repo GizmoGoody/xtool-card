@@ -3,11 +3,14 @@
 // then the card's own. The lasers are stand-ins in fixed states (see
 // devices.json): nothing here reaches a real laser.
 (() => {
-  const { deep, expect, featuresShown, formOf, gallery, host, realClick, show, sleep, standard, test, tileEditorIn, tileOf, until } = window.cardUi;
+  const { deep, expect, featuresShown, formOf, gallery, hass, host, realClick, show, sleep, standard, test, tileEditorIn, tileOf, until } = window.cardUi;
   const f2 = "sensor.f2_status", p2 = "sensor.p2_status"; // the P2 processes, at 42%
   const features = [{ type: "custom:xtool-job", views: { compact: true } }, { type: "custom:xtool-controls" }];
   const config = { entity: f2, features };
   const expanded = { views: { card_load: "expanded" } };
+  /** Home Assistant's states with every entity of a laser unavailable, and its Status sensor in a state of its own. */
+  const unavailable = (laser, status) => Object.fromEntries(Object.entries(hass().states)
+    .map(([id, state]) => [id, id.split(".")[1].startsWith(`${laser}_`) ? { ...state, state: id === `sensor.${laser}_status` ? status : "unavailable" } : state]));
   const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
 
   standard({ config });
@@ -23,6 +26,38 @@
     localStorage.clear();
     const card = await show({ ...config, ...expanded });
     await until(() => featuresShown(card).length === features.length, "both features");
+    localStorage.clear();
+  });
+
+  test("C-7, D-2 unavailable: collapsed, Not connected in gray, and no interaction opens it", async () => {
+    localStorage.clear();
+    const card = await show({ ...config, ...expanded }, { states: unavailable("f2", "unavailable") });
+    const badge = await until(() => deep(card, ".icon-badge[data-badge=connection][data-placed]")[0], "the connection badge");
+    expect(badge.getAttribute("aria-label") === "Not connected", `the badge says ${badge.getAttribute("aria-label")}`);
+    await realClick(tileOf(card).shadowRoot.querySelector("ha-tile-info"));
+    await sleep(500);
+    expect(!featuresShown(card).length, "it is not collapsed");
+    localStorage.clear();
+  });
+
+  test("L-7 columns: no line, the theme's gap, and the feature beside the title over the second column, 36 px high", async () => {
+    localStorage.clear();
+    const names = ["job", "controls", "configuration", "safety"];
+    for (const style of ["match", "flat", "console"]) {
+      const four = { type: "custom:xtool-card", entity: f2, features: names.map((name) => ({ type: `custom:xtool-${name}` })), features_options: { style, title_row: true, last_full_width: false }, ...expanded };
+      const card = await show(four);
+      // As in a dashboard's section, where Home Assistant makes the feature beside the title taller
+      card.layout = "grid";
+      card.setConfig(four);
+      const measure = () => {
+        const [beside, left, right] = featuresShown(card).map((el) => el.getBoundingClientRect());
+        return { gap: right.left - left.right, apart: beside.left - right.left, ends: beside.right - right.right, tall: beside.height };
+      };
+      const good = ({ gap, apart, ends, tall }) => Math.abs(tall - 36) < 0.6 && [gap - 12, apart, ends].every((off) => Math.abs(off) < 0.6);
+      await until(() => featuresShown(card).length === 4 && good(measure()), `12 px, one edge and 36 px in ${style}`).catch((err) => { throw new Error(`${err.message} (${JSON.stringify(measure())})`); });
+      const lines = featuresShown(card).filter((el) => parseFloat(getComputedStyle(el).borderInlineStartWidth) > 0).length;
+      expect(!lines, `${lines} lines between the columns in ${style}`);
+    }
     localStorage.clear();
   });
 
@@ -85,6 +120,8 @@
   // Each look, with keys that are on, off and in a warning, sliders and read-outs
   const f2Full = { entity: f2, features: ["job", "controls", "configuration", "safety", "lights", "focus"].map((name) => ({ type: `custom:xtool-${name}` })) };
   const p2Full = { entity: p2, features: ["job", "controls", "configuration", "safety", "lights", "position"].map((name) => ({ type: `custom:xtool-${name}` })) };
+  const offFeatures = { features: ["job", "controls", "focus", "cameras"].map((name) => ({ type: `custom:xtool-${name}` })), views: { laser_off: "none" } };
+  const f2Off = { entity: f2, ...offFeatures }, p2Off = { entity: p2, ...offFeatures };
   // The F2 Ultra UV's window is orange: its light text is below 4.5:1 by the owner's choice (SPEC Y-5)
   const unmeasured = { selector: "ha-tile-info, .field:not(.readout)", reason: "the owner chose light text on the orange window" };
   gallery(() => [
@@ -97,6 +134,11 @@
     { name: "theme, P2, processing", config: { ...p2Full, style: { model: "none" } } },
     { name: "P2, processing, collapsed", config: { ...p2Full, views: { card_load: "collapsed" } } },
     { name: "P2, processing", config: p2Full },
+    // The first feature beside the title, and every feature of a laser that is off (its text is disabled)
+    { name: "F2 Ultra UV, title row", config: { ...f2Full, features_options: { title_row: true } }, unmeasured },
+    { name: "P2, title row", config: { ...p2Full, features_options: { title_row: true } } },
+    { name: "F2 Ultra UV, off", config: f2Off, states: unavailable("f2", "off"), unmeasured: { ...unmeasured, selector: "ha-tile-info" } },
+    { name: "P2, off", config: p2Off, states: unavailable("p2", "off") },
     { name: "P2, flat", config: { ...p2Full, features_options: { style: "flat" } } },
   ]);
 })();

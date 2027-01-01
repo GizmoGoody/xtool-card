@@ -95,7 +95,7 @@ export const LOOKS: Record<string, Look> = Object.fromEntries(MODEL_STYLES.map((
   return [id, look];
 }));
 export const STYLES: [string, string][] = [["none", "None (theme)"], ...MODEL_STYLES.map(([id, model, color]): [string, string] => [id, color ? `${model} (${color})` : model])];
-export const TONE: Record<string, string> = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, look.tone]));
+export const TONE: Record<string, Look["tone"] | undefined> = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, look.tone]));
 export const FLAT: Record<string, string> = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, look.flat]));
 export const DEFAULT_REFLECTIONS = 4242;
 

@@ -4,10 +4,6 @@ import { css } from "lit";
 
 export const cardStyles = css`
   :host { display: block; height: 100%; }
-  /* A note above the card, while the dashboard is edited */
-  :host([noted]) { display: flex; flex-direction: column; }
-  :host([noted]) > .frame { flex: 1; min-height: 0; height: auto; }
-  ha-alert { display: block; margin-bottom: 8px; }
   .frame {
     /* The theme's text colors, for a window in the theme's own colors
        (the tile's text is the body's, see .tile.dark and .tile.light) */
@@ -22,8 +18,7 @@ export const cardStyles = css`
   .clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
   /* The progress edge, over the card; not clipped, so its Halo shows outside the card */
   .over { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; }
-  /* No divider between features side by side (a theme can set one) */
-  .tile { position: relative; display: block; height: 100%; --ha-card-feature-divider: none; }
+  .tile { position: relative; display: block; height: 100%; }
 
   /* The xTool style: the body behind everything, the window behind the title */
   #body, #window { position: absolute; display: none; }
@@ -43,18 +38,15 @@ export const cardStyles = css`
     --ha-card-background: transparent; --card-background-color: transparent;
     --ha-card-box-shadow: none; --ha-card-border-color: transparent; --ha-card-backdrop-filter: none;
   }
-  /* The text on the body, and the controls' backing in each features style.
-     Disabled text (a laser that is off or unreachable) as Material's on
-     that tone, so it stays readable whatever the theme's own is */
+  /* The text on the body, and the controls' backing in each features style
+     (the package's disabledText sets the disabled text's color) */
   .tile.dark {
     --primary-text-color: rgba(255, 255, 255, .95); --secondary-text-color: rgba(235, 235, 240, .7);
-    --disabled-text-color: rgba(255, 255, 255, .38);
     --xtool-text: rgba(255, 255, 255, .95); text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
     --xtool-feature-scrim: rgba(0, 0, 0, .45);
   }
   .tile.light {
     --primary-text-color: rgba(0, 0, 0, .85); --secondary-text-color: rgba(40, 40, 48, .62);
-    --disabled-text-color: rgba(0, 0, 0, .38);
     --xtool-text: rgba(0, 0, 0, .85); --xtool-feature-scrim: rgba(255, 255, 255, .45);
   }
   .tile.dark.solid { --xtool-feature-backing: #1e1f22; }

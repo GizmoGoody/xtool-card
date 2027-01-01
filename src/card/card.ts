@@ -4,11 +4,12 @@
 // status light, the progress edge, an optional xTool style, and its views:
 // Collapsed, Compact and Expanded.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
-import { CARD_TYPE, cssColor, EDITOR_TYPE, ENABLED, formatDuration, phaseColor } from "../const";
+import { CARD_TYPE, cssColor, EDITOR_TYPE, formatDuration, phaseColor } from "../const";
 import {
-  adopt, amongFeatures, barColor, boxIn, cardActionFrom, CardMemory, featurePlaces, featureRadius, featuresIn, findAllDeep, findDeep, groupOf, iconBadge, iconBadgeStyles, InnerTile,
-  nextView, placeIconBadges, ProgressBorder, progressStyles, sameValues, sheetOf, showsConnection, StatesProvider, statesWith, VIEWS, type BadgeSurface, type Config, type HassEntity,
-  type HomeAssistant, type IconBadge, type ProgressDraw, type TileCard, type View,
+  adopt, amongFeatures, barColor, boxIn, cardActionFrom, CardMemory, cardNotice, clampCorners, compactNote, connectionLook, disabledText, evenColumns, featurePlaces, featureRadius, featuresIn,
+  findAllDeep, findDeep, fullWidth, groupOf, iconBadge, iconBadgeStyles, InnerTile, isAway, nextView, noticeStyles, placeIconBadges, ProgressBorder, progressStyles, sameValues, sheetOf,
+  showsConnection, shownView, sizeOptions, StatesProvider, statesWith, VIEWS, type BadgeSurface, type Config, type HassEntity, type HomeAssistant, type IconBadge, type ProgressDraw,
+  type TileCard, type View,
 } from "@gizmogoody/card-package";
 import { SAFETY_CHECKS } from "../machine/controls";
 import { changedFor, deviceOf, statusOf } from "../machine/device";
@@ -19,8 +20,8 @@ import { checkFeatures, FEATURE_TAGS } from "../features";
 import { XtoolControls, XtoolJob } from "../features/keyed";
 import { CHANNEL_PAD, FLAT, glassReflections, LOOKS, TONE, WINDOW_MARGIN, type Look } from "./looks";
 import {
-  BADGE_RING, badgeOptions, checkConfig, compactEmpty, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, INTERACTIONS, minimal, PART_ATTRIBUTES,
-  PREVIEW_VIEW, progressEntities, progressOf, progressVisibility, sensorAttributes, styleOf, styleOptions, tileConfig, viewChanges, viewOptions, xtoolStatusSensors,
+  BADGE_RING, badgeOptions, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, INTERACTIONS, minimal, opensCompact,
+  PART_ATTRIBUTES, PREVIEW_VIEW, progressEntities, progressOf, progressVisibility, sensorAttributes, styleOf, styleOptions, tileConfig, viewChanges, viewOptions, xtoolStatusSensors,
 } from "./options";
 import { reducedMotion, statePicture } from "./picture";
 import { cardStyles, HA_CONTROL_SHEET, LIGHT_SHEET } from "./styles";
@@ -63,24 +64,16 @@ function haControlOf(slide: Element): Element {
   return el ?? slide;
 }
 
-// Shown while the dashboard is edited, for a card whose Compact view is empty
-const COMPACT_NOTE = "The compact view shows no feature yet. To choose one, open this card's editor, open a feature's settings, turn on Show in the compact view, and select Save.";
-let alertLoaded = false;
-/** Home Assistant loads its alert with the markdown card. */
-function loadAlert(): void {
-  if (alertLoaded || customElements.get("ha-alert")) return;
-  alertLoaded = true;
-  void window.loadCardHelpers?.().then((helpers) => helpers.createCardElement({ type: "markdown", content: "" }));
-}
-
 let lightSheet: CSSStyleSheet | undefined;
-let plainSheet: CSSStyleSheet | undefined;
+
+// The connection badge's icon while the laser is not connected, whichever way it connects
+const NOT_CONNECTED = { off: "mdi:lan-disconnect" };
 
 // The sample job the progress edge shows while editing, for a laser with no job (%)
 const PREVIEW_PERCENT = 75;
 
 export class XtoolCard extends LitElement {
-  static override styles = [cardStyles, progressStyles, iconBadgeStyles];
+  static override styles = [cardStyles, noticeStyles, progressStyles, iconBadgeStyles];
 
   private _config?: Config;
   // The style shown: the one chosen, or the laser model's once Home Assistant is known
@@ -95,7 +88,10 @@ export class XtoolCard extends LitElement {
   private get _tile(): TileCard | undefined {
     return this._innerTile.element;
   }
+  // The card's own view: while the laser is unavailable, it shows Collapsed instead (see _shownView)
   private _view: View = "collapsed";
+  // Whether the tile card was last configured for an unavailable laser
+  private _awayShown = false;
   // The view this browser remembers for the laser's card
   private _memory?: CardMemory;
   private _wasOff?: boolean;
@@ -174,7 +170,23 @@ export class XtoolCard extends LitElement {
   }
 
   private _configureTile(): void {
-    this._innerTile.configure(innerTileConfig(this._config!, this._view, this._hass));
+    this._awayShown = this._away;
+    this._innerTile.configure(innerTileConfig(this._config!, this._shownView, this._hass));
+  }
+
+  private get _statusObj(): HassEntity | undefined {
+    const status = statusOf(this._hass, this._config?.entity);
+    return status ? this._hass!.states[status] : undefined;
+  }
+
+  /** Whether the laser is unavailable. A laser that is turned off is not: its Status sensor then says Off. */
+  private get _away(): boolean {
+    return isAway(this._statusObj);
+  }
+
+  /** The view shown: the card's own, or Collapsed while the laser is unavailable. */
+  private get _shownView(): View {
+    return shownView(this._view, this._statusObj);
   }
 
   /** The tile card gets the changed hass, and so does the states context inside the card. */
@@ -204,10 +216,11 @@ export class XtoolCard extends LitElement {
     }
     // The default State content follows the laser's entities
     const content = JSON.stringify(tileConfig(this._config, hass).state_content);
-    if (content !== this._content) this._configureTile();
+    if (content !== this._content || this._away !== this._awayShown) this._configureTile();
     this._content = content;
     this._job = this._jobState(hass);
-    this._followPower(this._job.phase === "off");
+    // Unavailable is neither on nor off: the laser's power is followed from what it was before
+    if (!this._away) this._followPower(this._job.phase === "off");
     if (this._tile) this._setTileHass(hass);
     this._tick();
     this._refresh();
@@ -267,26 +280,22 @@ export class XtoolCard extends LitElement {
 
   getCardSize(): number {
     // A camera picture is about five rows tall; every other feature is one
-    const features = featuresIn(this._view, this._config?.features);
+    const features = featuresIn(this._shownView, this._config?.features);
     const rows = features.reduce((sum, f) => sum + (f?.type === "custom:xtool-cameras" ? 5 : 1), 0);
     return 1 + rows;
   }
 
   /**
-   * The tile card's columns, and a height that follows the content (rows:
-   * auto): a camera's picture grows with the width, the features
-   * come and go with the view, and the features take the rows their layout
-   * needs. A fixed row count would leave a taller cell than the content,
-   * and the tile card would share the spare height out above the title.
-   * With features in two columns, the card takes the section's full width,
-   * as a tile card with inline features does: the tile card inside has them
-   * at the bottom unless one sits beside the title, and would ask for half.
+   * The tile card's columns, or the section's full width with the features
+   * inline, and a height that follows the content (rows: auto): a camera's
+   * picture grows with the width, the features come and go with the view,
+   * and the features take the rows their layout needs. A fixed row count
+   * would leave a taller cell than the content, and the tile card would
+   * share the spare height out above the title.
    */
   getGridOptions(): Config {
-    const options: Config = { ...(this._tile?.getGridOptions?.() ?? { columns: 6 }), rows: "auto" };
+    const options: Config = { ...sizeOptions(this._tile?.getGridOptions?.() ?? { columns: 6 }, fullWidth(this._config, DEFAULT_FEATURES_POSITION)), rows: "auto" };
     delete options.min_rows;
-    const { features, features_position = DEFAULT_FEATURES_POSITION, vertical } = this._config ?? {};
-    if (features_position === "inline" && !vertical && features?.length) options.columns = options.min_columns = 12;
     return options;
   }
 
@@ -305,14 +314,13 @@ export class XtoolCard extends LitElement {
 
   protected override render(): TemplateResult | typeof nothing {
     if (!this._config) return nothing;
-    const noted = !!this._preview && compactEmpty(this._config);
-    this.toggleAttribute("noted", noted);
-    if (noted) loadAlert();
+    const note = this._preview ? compactNote(this._config, opensCompact(this._config), "xTool") : "";
+    this.toggleAttribute("noted", !!note);
     const ready = !!this._hass && !!this._job;
     this._progress.watch(progressVisibility(this._config, this._hass), this._hass, !!this._preview);
     // What is behind the badges, for their halo: the theme's card, or the style's body; bright plexi asks for a dark one
     const surface = (LOOKS[this._style]?.halo ?? TONE[this._style] ?? "theme") as BadgeSurface;
-    return html`${noted ? html`<ha-alert alert-type="info">${COMPACT_NOTE}</ha-alert>` : nothing}
+    return html`${cardNotice([note])}
       <div class="frame" @pointerdown=${this._pointerDown} @ll-custom=${this._interaction}>
         <div class="clip under"><div id="body"></div><div id="window"></div><div id="areas"></div></div>
         ${this._tile ?? nothing}
@@ -354,6 +362,7 @@ export class XtoolCard extends LitElement {
     ev.stopPropagation();
     const at = this._tapAt;
     this._tapAt = undefined;
+    if (this._away) return;
     if (this._view !== "collapsed" && at && amongFeatures(this._tile, at)) return;
     const to = nextView(this._view, action);
     if (to) this._setView(to);
@@ -364,7 +373,8 @@ export class XtoolCard extends LitElement {
    * views.laser_on when the laser turns on, and to views.laser_off when it
    * turns off. A card that loads while the laser is off shows no more than
    * views.laser_off. The browser remembers the view an interaction chose,
-   * not these. A job changes nothing.
+   * not these. A job changes nothing, and neither does a laser that is
+   * unavailable: this is not called then.
    */
   private _followPower(off: boolean): void {
     const was = this._wasOff;
@@ -507,21 +517,24 @@ export class XtoolCard extends LitElement {
   }
 
   /**
-   * What the connection badge shows, or undefined: Unavailable while the
-   * Status entity is, otherwise how Home Assistant reaches the laser (its
-   * Connection sensor), in the enabled color.
+   * What the connection badge shows, or undefined: how Home Assistant
+   * reaches the laser (its Connection sensor), or Not connected while the
+   * laser or that sensor is unavailable, as the sensor is for a laser that
+   * is off. A laser without the sensor has the badge only while it is
+   * unavailable.
    */
   private _connectionBadge(): IconBadge | undefined {
     const option = badgeOptions(this._config).connection;
     if (option === false) return undefined;
     const hass = this._hass!, id = this._config!.entity;
-    const status = statusOf(hass, id);
-    if (!status || hass.states[status]?.state === "unavailable") return { icon: "mdi:lan-disconnect", color: "#616161", label: "Unavailable" };
-    if (!showsConnection(option, true)) return undefined;
-    // The Connection sensor's own icon (Ethernet, Wi-Fi, USB), as Home Assistant shows it
     const stateObj = hass.states[deviceOf(hass, id).roles.connection];
-    if (!stateObj || ["unknown", "unavailable"].includes(stateObj.state)) return undefined;
-    return { entity: { hass, stateObj }, color: ENABLED, label: `Connection: ${hass.formatEntityState(stateObj)}` };
+    const connected = !!this._statusObj && !this._away && !isAway(stateObj);
+    if (!showsConnection(option, connected)) return undefined;
+    if (!connected) return connectionLook(false, NOT_CONNECTED);
+    // Connected, but how is not known
+    if (!stateObj || stateObj.state === "unknown") return undefined;
+    // The Connection sensor's own icon (Ethernet, Wi-Fi, USB), as Home Assistant shows it
+    return connectionLook(true, { ...NOT_CONNECTED, entity: { hass, stateObj } }, `Connection: ${hass.formatEntityState(stateObj)}`);
   }
 
   // The badges sit tucked in from the picture's edge, on a circle at BADGE_RING of its radius
@@ -620,9 +633,10 @@ export class XtoolCard extends LitElement {
 
   /** Lay out what the tile card's own layout decides: run again as it settles (see _drawAreas). */
   private _placeAll(): void {
-    this._removeDividers();
+    evenColumns(this._tile);
+    disabledText(this._tile, TONE[this._style]);
     this._placeFeatures();
-    this._clampCorners();
+    clampCorners(this._frame!, this._tile);
     this._drawWindow();
     this._drawAreas();
     this._placeBadges();
@@ -733,21 +747,6 @@ export class XtoolCard extends LitElement {
   }
 
   /**
-   * The card's corners: the theme's, but never rounder than half the title
-   * row (one row of the tile card), so the card keeps the corners it shows
-   * collapsed, however tall it is.
-   */
-  private _clampCorners(): void {
-    const frame = this._frame!;
-    const row = this._titleRow();
-    frame.style.removeProperty("--ha-card-border-radius");
-    if (!row) return;
-    const themed = parseFloat(getComputedStyle(frame).borderTopLeftRadius);
-    const half = row.height / 2;
-    if (Number.isFinite(themed) && themed > half) frame.style.setProperty("--ha-card-border-radius", `${half}px`);
-  }
-
-  /**
    * The areas the feature controls take, in the card's own pixels: each
    * control, except that each button of this card's features counts on its
    * own, so the body shows between them.
@@ -776,26 +775,6 @@ export class XtoolCard extends LitElement {
     }
     this._watchAdded(root);
     return areas;
-  }
-
-  /**
-   * Home Assistant draws a vertical divider before each feature in a second
-   * column. Taken out here, from inside the tile card's feature groups; if
-   * Home Assistant renames that part, the dividers simply stay. The feature
-   * beside the title also keeps a steady height.
-   */
-  private _removeDividers(): void {
-    const root = this._tile?.shadowRoot;
-    if (!root) return;
-    plainSheet ??= sheetOf(`
-      .divided { border-inline-start: none !important; margin-inline-start: 0 !important; padding-inline-start: 0 !important; }
-      /* The feature beside the title keeps the height it has when the card
-         is collapsed; the tile card would let it fill a taller row once
-         features show below it */
-      :host([slot="features-inline"]) { --feature-height: var(--ha-space-9, 36px) !important; }`);
-    for (const group of findAllDeep(root, "hui-card-features")) {
-      if (group.shadowRoot && !adopt(group.shadowRoot, plainSheet)) console.warn("xTool card: could not remove the feature dividers");
-    }
   }
 
   // Console: this card's buttons become keys, and Home Assistant's toggle a slide
