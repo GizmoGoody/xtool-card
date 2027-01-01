@@ -4,7 +4,7 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import {
-  bindEntities, cardLoadField, choiceHelp, connectionBadgeField, createTileEditor, deviceField, editorStyles, featuresStyleField, fieldHelper, fieldLabel, fire, fromChoose, fromForm,
+  bindEntities, cardLoadField, choiceHelp, connectionBadgeField, createTileEditor, deviceField, editorStyles, featuresStyleField, featureSwitches, fieldHelper, fieldLabel, fire, fromChoose, fromForm,
   groupOf, innerSection, loadConditionsEditor, memo, menuField, noteFeatures, productSection, PROGRESS_BINDABLE, progressFormData, progressFromForm, progressSchema,
   StatesProvider, toChoose, toForm, type Choices, type Config, type EditorCard, type HomeAssistant, type SchemaItem, type TileEditor,
 } from "@gizmogoody/card-package";
@@ -138,6 +138,7 @@ export class XtoolCardEditor extends LitElement {
     const look = LOOKS[model];
     const edge = c ? this._edgeForm(c) : undefined;
     const data = c ? this._data(c) : {};
+    const views = viewOptions(c);
     return html`
       ${deviceField({
         hass, label: "Laser",
@@ -153,6 +154,8 @@ export class XtoolCardEditor extends LitElement {
             .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._styleChanged}></ha-form>
           <div class="row" id="row" style=${look?.glare ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>`,
           { id: "style-panel" })}
+        <ha-form id="overlays" .hass=${hass} .schema=${c ? memo(overlayStylesField(hass, c.entity, c.overlay_styles)) : []} .data=${data}
+          .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._overlaysChanged}></ha-form>
         <ha-form id="form" .hass=${hass} .schema=${c ? memo(this._schema(c, !!look)) : []} .data=${data}
           .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>
         ${innerSection("Progress edge", html`
@@ -169,8 +172,10 @@ export class XtoolCardEditor extends LitElement {
             ${this._conditionsReady && c ? html`<ha-card-conditions-editor id="visibility" .hass=${hass} .conditions=${this._visibility(c)}
               @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
           </div>`, { id: "progress-panel" })}
-        <ha-form id="views" .hass=${hass} .schema=${c ? memo(this._viewsSchema(c)) : []} .data=${data}
-          .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._changed}></ha-form>`)}`;
+        ${innerSection("Views", html`
+          <ha-form id="views" .hass=${hass} .schema=${memo(this._viewsSchema(views))} .data=${views}
+            .computeLabel=${fieldLabel} .computeHelper=${fieldHelper} @value-changed=${this._viewsChanged}></ha-form>
+          ${featureSwitches({ hass, features: c?.features, changed: this._featuresChanged })}`, { id: "views-panel" })}`)}`;
   }
 
   private _styleSchema(model: string): Config[] {
@@ -186,7 +191,7 @@ export class XtoolCardEditor extends LitElement {
   private _schema(c: Config, styled: boolean): Config[] {
     return [
       {
-        type: "expandable", name: "features_options", title: "Features options",
+        type: "expandable", name: "features_options", title: "Features",
         schema: [
           ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
             name: "title_row", label: "Features in title row",
@@ -214,8 +219,8 @@ export class XtoolCardEditor extends LitElement {
             selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: statusBadgesOf(this._hass, c.entity).map(([value, text]) => ({ value, label: text })) } },
           },
           connectionBadgeField(badgeOptions(c).connection, "laser", {
-            true: "Show: how Home Assistant reaches the laser (Ethernet, Wi-Fi or USB), or Unavailable while the laser is unavailable.",
-            disconnected: "Show only when not connected: only while the laser is unavailable.",
+            true: "Show: how Home Assistant reaches the laser (Ethernet, Wi-Fi or USB), or Not connected while it is off or unavailable.",
+            disconnected: "Show only when not connected: only while the laser is off or unavailable.",
           }),
           {
             name: "status_light", label: "Status light",
@@ -227,26 +232,19 @@ export class XtoolCardEditor extends LitElement {
     ];
   }
 
-  private _viewsSchema(c: Config): Config[] {
-    const views = viewOptions(c);
+  private _viewsSchema(views: Config): Config[] {
     return [
-      {
-        type: "expandable", name: "views", title: "Views",
-        schema: [
-          cardLoadField(views.card_load),
-          menuField({
-            name: "laser_on", label: "When the laser turns on", choices: LASER_ON, chosen: views.laser_on,
-            lead: "The view the card changes to when the laser turns on.",
-            help: { none: NO_CHANGE, compact: COMPACT_HELP, expanded: "Expanded: shows every feature." },
-          }),
-          menuField({
-            name: "laser_off", label: "When the laser turns off", choices: LASER_OFF, chosen: views.laser_off,
-            lead: "The view the card changes to when the laser turns off.",
-            help: { none: NO_CHANGE, compact: COMPACT_HELP, collapsed: "Collapsed: shows only the title row." },
-          }),
-        ],
-      },
-      ...overlayStylesField(this._hass, c.entity, c.overlay_styles),
+      cardLoadField(views.card_load),
+      menuField({
+        name: "laser_on", label: "When the laser turns on", choices: LASER_ON, chosen: views.laser_on,
+        lead: "The view the card changes to when the laser turns on.",
+        help: { none: NO_CHANGE, compact: COMPACT_HELP, expanded: "Expanded: shows every feature." },
+      }),
+      menuField({
+        name: "laser_off", label: "When the laser turns off", choices: LASER_OFF, chosen: views.laser_off,
+        lead: "The view the card changes to when the laser turns off.",
+        help: { none: NO_CHANGE, compact: COMPACT_HELP, collapsed: "Collapsed: shows only the title row." },
+      }),
     ];
   }
 
@@ -255,7 +253,6 @@ export class XtoolCardEditor extends LitElement {
       features_options: featuresOptions(c),
       // The status light is the card's own option, shown with the badges
       badges: { ...toForm(badgeOptions(c, this._hass), cardGroups().badges), status_light: c.status_light !== false },
-      views: viewOptions(c),
       // Style shows Integration until one of its own is chosen
       overlay_styles: Object.fromEntries(overlayLooks(this._hass, c.entity).map((look) => [look.name,
         { ...(LOOK_OPTIONS[look.kind].includes("style") ? { style: INTEGRATION } : {}), ...lookOf(c.overlay_styles, look.name) }])),
@@ -279,9 +276,23 @@ export class XtoolCardEditor extends LitElement {
       features_options: v.features_options,
       badges: fromForm({ ...badges, status: badges.status ?? [] }, cardGroups().badges),
       status_light: status_light !== false,
-      views: v.views,
-      overlay_styles: ownStyles(v.overlay_styles),
     });
+  };
+
+  private _overlaysChanged = (ev: CustomEvent): void => {
+    ev.stopPropagation();
+    this._update({ overlay_styles: ownStyles(ev.detail.value.overlay_styles) });
+  };
+
+  private _viewsChanged = (ev: CustomEvent): void => {
+    ev.stopPropagation();
+    this._update({ views: ev.detail.value });
+  };
+
+  /** Show in the compact view turned over for a feature: it is saved in the feature, which the tile card's editor has too. */
+  private _featuresChanged = (features: Config[]): void => {
+    noteFeatures(this._config?.features, features);
+    this._update({ features });
   };
 
   /**
@@ -323,10 +334,8 @@ export class XtoolCardEditor extends LitElement {
     for (const [key, value] of Object.entries(changes)) if (value === undefined) delete next[key];
     this._config = minimal(next, this._hass);
     this._refresh();
-    if ("entity" in changes) {
-      this._setTileEditorHass();
-      this._setTileEditorConfig();
-    }
+    if ("entity" in changes) this._setTileEditorHass();
+    if ("entity" in changes || "features" in changes) this._setTileEditorConfig();
     this._fire();
   }
 

@@ -94,11 +94,11 @@ The card adds these options. A name with a dot is an option in a group (`style:`
 | `style.reflections` | number | `4242` | Where the reflections fall on a styled card's window. **Randomize reflections** in the editor picks a new one. |
 | `features_options.style` | `match`, `flat`, `console` | `console` | How the features sit on a styled card: on the body, on a plain patch of the body's color, or in a channel pressed into the body. |
 | `features_options.enabled_color` | color | `info` | The color of keys that are on, and of sliders. Job keys and safety warnings keep their own colors. The icon and text on a filled key are white, or dark on a yellow, orange or pale color. |
-| `features_options.title_row` | boolean | `false` | The first feature sits beside the title when it fits there, also in the collapsed view. Off, every feature sits below the title in two columns. |
+| `features_options.title_row` | boolean | `false` | The first feature sits beside the title when it fits there, also in the collapsed view. Off, every feature sits below the title in two columns. With the features inline, the card takes the section's full width. |
 | `features_options.last_full_width` | boolean | `true` | A last feature alone in its row stretches across both columns. |
 | `badges.status` | list | `alarm`, `safety_key`, `lid`, `safety_checks` | The badge at the top right of the picture. When several apply, the first in the list shows. Also offered: `firmware`. Only the ones the laser has are used. |
-| `badges.connection` | `true`, `disconnected`, `false` | `true` | The badge at the bottom right of the picture: Ethernet, Wi-Fi or USB, or that the laser is unavailable. `disconnected` shows it only while the laser is unavailable, and `false` never. |
-| `views.card_load` | `collapsed`, `expanded` | `collapsed` | The view the first time the card loads in a browser. After that, the browser remembers the view. |
+| `badges.connection` | `true`, `disconnected`, `false` | `true` | The badge at the bottom right of the picture: Ethernet, Wi-Fi or USB in blue, or **Not connected** in gray while the laser is off or unavailable. `disconnected` shows it only while it is not connected, and `false` never. |
+| `views.card_load` | `collapsed`, `compact`, `expanded` | `collapsed` | The view the first time the card loads in a browser. After that, the browser remembers the view. |
 | `views.laser_on` | `none`, `compact`, `expanded` | `compact` | The view when the laser turns on. |
 | `views.laser_off` | `none`, `compact`, `collapsed` | `collapsed` | The view when the laser turns off. |
 | `status_light` | boolean | `true` | A thin ring around the picture in the color and pattern of the laser's own status light. |
@@ -132,10 +132,10 @@ The numbers and colors can also be an entity ID, whose state the edge then follo
 ### Views
 
 - **Collapsed** shows the title row.
-- **Compact** adds the features that have **Show in the compact view** turned on in their settings (`views: {compact: true}` in the feature's YAML).
+- **Compact** adds the features you turn on under **Show in the compact view**, in the card editor's **Views** section (`views: {compact: true}` in the feature's YAML).
 - **Expanded** shows every feature.
 
-A tap shows Compact and a double tap shows Expanded. The same tap again collapses the card. To change this, open **Interactions** in the editor. Each interaction can have **Compact view** (`view-compact`), **Expanded view** (`view-expanded`), **Cycle through the views** (`view-cycle`) or a Home Assistant action:
+A tap shows Compact and a double tap shows Expanded. The same tap again collapses the card. While the laser is unavailable, the card stays collapsed, and its earlier view is back with the laser. To change this, open **Interactions** in the editor. Each interaction can have **Compact view** (`view-compact`), **Expanded view** (`view-expanded`), **Cycle through the views** (`view-cycle`) or a Home Assistant action:
 
 ```yaml
 double_tap_action:
@@ -165,7 +165,7 @@ Every feature has these options, except that Lights has no `show`:
 | --- | --- | --- |
 | `controls` | The ones the laser has | The controls it shows, in this order. The editor lists the ones the laser has. |
 | `show` | `icons` | What its keys show: `icons`, `names` or `both`. |
-| `views.compact` | `false` | **Show in the compact view**: the feature also shows in the compact view. |
+| `views.compact` | `false` | The feature also shows in the compact view. In the editor, this is under **Views** in the card's options, not in the feature's. |
 
 Some have options of their own:
 

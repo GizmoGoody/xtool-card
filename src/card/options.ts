@@ -3,7 +3,7 @@
 import { DOMAIN, ENABLED_COLOR } from "../const";
 import {
   barEntities, cardLoadOption, checkGroup, checkInteractions, checkOptions, checkProgress, connectionBadgeOption, doesAny, domainOf, featuresIn, featuresStyleOption, groupOf,
-  inCompact, minimalInteractions, minimalOptions, minimalProgress, minimalTile, optionsOf, progressOptions, readEntities, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
+  minimalInteractions, minimalOptions, minimalProgress, minimalTile, optionsOf, progressOptions, readEntities, VIEW_ACTIONS, VIEW_DEFAULTS, withCardActions,
   type Config, type HomeAssistant, type Interactions, type OptionGroups, type ProgressOptions, type View,
 } from "@gizmogoody/card-package";
 import { fitsBesideTitle, minimalFeatures } from "../features";
@@ -171,12 +171,9 @@ export const viewOptions = (config?: Config): Config => optionsOf(config, "views
 /** Whether a tap, or another interaction, can change the card's view. */
 export const viewChanges = (config?: Config): boolean => doesAny(config, Object.keys(VIEW_ACTIONS), INTERACTIONS);
 
-/** Whether the card can show Compact, by an interaction or the laser's power, while no feature is chosen for it. */
-export function compactEmpty(config: Config): boolean {
-  const { laser_on, laser_off } = viewOptions(config);
-  const opens = doesAny(config, ["view-compact", "view-cycle"], INTERACTIONS) || laser_on === "compact" || laser_off === "compact";
-  return opens && !(Array.isArray(config.features) && config.features.some(inCompact));
-}
+/** Whether the card can show Compact: when it loads, by an interaction or by the laser's power. */
+export const opensCompact = (config: Config): boolean =>
+  Object.values(viewOptions(config)).includes("compact") || doesAny(config, ["view-compact", "view-cycle"], INTERACTIONS);
 
 /** Check the card's own options; a wrong one throws, naming what it can be. */
 export function checkConfig(config: Config): void {

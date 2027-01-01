@@ -55,6 +55,7 @@
       { hass: f2("idle", { "binary_sensor.f2_safety_key": "off" }) }),
     ethernet: addCard("P2 on Ethernet, lid open", { entity: "sensor.p2_status" }, { hass: p2("idle", { "binary_sensor.p2_cover": "on" }) }),
     wifi: addCard("P2 on Wi-Fi", { entity: "sensor.p2_status" }, { hass: p2("idle", { "sensor.p2_connection": "wifi" }) }),
+    laserOff: addCard("P2 off", { entity: "sensor.p2_status" }, { hass: p2("off", { "sensor.p2_connection": "unavailable" }) }),
     noLink: addCard("connection badge turned off", { entity: "sensor.p2_status", badges: { connection: false } }, { hass: p2("idle") }),
     linkOffOnly: addCard("connection badge only when not connected", { entity: "sensor.p2_status", badges: { connection: "disconnected" } }, { hass: p2("idle") }),
     offlineOffOnly: addCard("unavailable, connection badge only when not connected", { badges: { connection: "disconnected" } }, { hass: f2("unavailable") }),
@@ -263,23 +264,25 @@
     check("a safety check off", on(badges.safetyOff) && badge(badges.safetyOff).title === "A safety check is off", "the safety check badge");
     const link = (card) => card.shadowRoot.querySelector('.icon-badge[data-badge="connection"]');
     const linkOn = (card) => !!link(card);
-    check("unavailable", !on(badges.offline) && linkOn(badges.offline) && link(badges.offline).title === "Unavailable",
+    check("unavailable", !on(badges.offline) && linkOn(badges.offline) && link(badges.offline).title === "Not connected",
       "a Status entity that is unavailable: the connection badge says so, not the status badge");
     check("connection", !linkOn(badges.none), "the F2 has no Connection sensor: no connection badge while it is available");
     check("connection", on(badges.ethernet) && linkOn(badges.ethernet) && link(badges.ethernet).title === "Connection: ethernet"
-      && link(badges.ethernet).style.getPropertyValue("--icon-badge-color").includes("--xtool-enabled-color"), "the P2 on Ethernet, in the enabled color, beside the lid badge");
+      && link(badges.ethernet).style.getPropertyValue("--icon-badge-color").includes("--blue-color"), "the P2 on Ethernet, in blue, beside the lid badge");
     check("connection", link(badges.wifi).title === "Connection: wifi", "the P2 on Wi-Fi");
     const shows = (el) => el.querySelector("ha-state-icon, ha-icon");
     check("badge icons", shows(link(badges.ethernet)).stateObj?.entity_id === "sensor.p2_connection" && !shows(link(badges.ethernet)).icon,
       "the connection badge shows the Connection sensor's own icon");
     check("badge icons", shows(link(badges.offline)).icon === "mdi:lan-disconnect", "unavailable: Home Assistant's disconnected icon");
+    check("connection", link(badges.offline).style.getPropertyValue("--icon-badge-color") === "var(--secondary-text-color)", "not connected: the theme's gray");
+    check("connection", link(badges.laserOff).title === "Not connected", "a laser that is off, its Connection sensor unavailable: Not connected");
     check("badge icons", shows(badge(badges.safetyOff)).stateObj?.entity_id === "switch.f2_moved",
       "a safety check off: that switch's own icon, which tells which check");
     check("badge icons", shows(badge(badges.key)).stateObj?.entity_id === "binary_sensor.f2_safety_key", "the safety key: its sensor's own icon");
     check("badge icons", shows(badge(pictures.fire)).icon === "mdi:fire" && !shows(badge(pictures.fire)).stateObj, "a fire warning: Home Assistant's fire icon");
     check("connection", !linkOn(badges.noLink) && !linkOn(badges.offlineNoLink) && !on(badges.offlineNoLink), "turned off: no connection badge, even while unavailable");
-    check("connection", !linkOn(badges.linkOffOnly) && link(badges.offlineOffOnly).title === "Unavailable",
-      "only when not connected: hidden while the laser is reached, and Unavailable while it is not");
+    check("connection", !linkOn(badges.linkOffOnly) && link(badges.offlineOffOnly).title === "Not connected",
+      "only when not connected: hidden while the laser is reached, and shown while it is not");
     {
       const top = badge(badges.ethernet).getBoundingClientRect(), bottom = link(badges.ethernet).getBoundingClientRect();
       check("connection", Math.abs(top.left - bottom.left) < 0.5 && Math.abs(top.width - bottom.width) < 0.5 && bottom.top > top.bottom,
@@ -495,7 +498,7 @@
     await wait(50);
     check("editor preview", inner(preview).config.features.length === 2, "expanded when the editor opens, though collapsed at load, off and remembered collapsed");
     const noteOf = (card) => textOf(deep(card, "ha-alert")[0]) ?? "";
-    check("compact note", noteOf(preview).includes("turn on Show in the compact view"), `a card with no feature chosen for Compact says how to choose one (${noteOf(preview)})`);
+    check("compact note", noteOf(preview).includes("open Views under xTool, turn on a feature under Show in the compact view"), `a card with no feature chosen for Compact says how to choose one (${noteOf(preview)})`);
     preview.setConfig({ ...previewConfig, ...compactFeatures });
     await wait(50);
     const chosenNote = noteOf(preview);
@@ -556,7 +559,7 @@
     };
     await perform(onExpanded, "double_tap_action");
     localStorage.removeItem("xtool-card:sensor.p2_status");
-    await setPower(p2("unavailable"));
+    await setPower(p2("off"));
     check("laser off", shownIn(followsPower) === "", "turning off collapses the card");
     check("laser off", storedView("sensor.p2_status") === undefined, "the browser keeps the view an interaction chose, not this one");
     check("laser off", shownIn(offNone) === "job,controls" && shownIn(offCompact) === "job", "Do nothing leaves the view, and Compact shows it");
@@ -569,11 +572,33 @@
     await setPower(p2("idle"));
     check("laser on", shownIn(followsPower) === "job" && shownIn(onNone) === "" && shownIn(onExpanded) === "job,controls", "a job changes nothing");
     // Tapped while the laser is off, it still follows the laser as it turns on
-    await setPower(p2("unavailable"));
+    await setPower(p2("off"));
     await perform(followsPower, "tap_action");
     await perform(followsPower, "tap_action");
     await setPower(p2("idle"));
     check("laser on", shownIn(followsPower) === "job", "tapped while the laser was off, it still shows Compact as the laser turns on");
+    // Unavailable: collapsed, whatever is chosen for the laser's power, and back to its view after. It is neither on nor off
+    const shownNow = () => power.map(shownIn).join(" | ");
+    await perform(followsPower, "double_tap_action");
+    const earlier = shownNow();
+    await setPower(p2("unavailable"));
+    check("laser unavailable", power.every((card) => shownIn(card) === ""), `every card is collapsed (${shownNow()})`);
+    check("laser unavailable", followsPower.getCardSize() === 1, "and counts as one row");
+    await perform(followsPower, "tap_action");
+    await perform(onExpanded, "double_tap_action");
+    check("laser unavailable", power.every((card) => shownIn(card) === ""), "an interaction does not open it");
+    await setPower(p2("idle"));
+    check("laser unavailable", shownNow() === earlier && shownIn(followsPower) === "job,controls", `each is back in its view with the laser (${shownNow()})`);
+    await setPower(p2("unavailable"));
+    await setPower(p2("off"));
+    check("laser unavailable", shownIn(followsPower) === "", "back, but turned off: as the laser turns off");
+    await setPower(p2("unavailable"));
+    await setPower(p2("idle"));
+    check("laser unavailable", shownIn(followsPower) === "job", "off before and on after: as the laser turns on");
+    localStorage.removeItem("xtool-card:sensor.p2_status");
+    const loadCompact = addDefaultCard("compact at load", { ...compactFeatures, entity: "sensor.p2_status", views: { card_load: "compact" } }, { hass: p2("idle"), height: 220 });
+    await wait(50);
+    check("compact at load", shownIn(loadCompact) === "job", "a card can load in Compact");
     check("off at load", shownIn(offAtLoad) === "", "a card that loads while the laser is off is collapsed");
     check("off at load", shownIn(offAtLoadCollapsed) === "", "and with Compact for off, a collapsed card is not opened");
     check("off at load", await perform(offAtLoad, "double_tap_action") === "job,controls", "an interaction still opens it while off");
@@ -602,10 +627,6 @@
       && dimmed[0] > 180 && dimmed[0] - dimmed[2] > 150,
       `the window dims only slightly, as in the other style (${dimOf(offOrange)}: the top of the glass ${dimmed.map(Math.round).join(", ")})`);
 
-    // No dividers between features side by side
-    check("no style", getComputedStyle(inner(styles.plain)).getPropertyValue("--ha-card-feature-divider").trim() === "none",
-      "the theme's feature divider is turned off");
-
     // The window covers the header row, with room for the controls beside the title
     const tileRoot = inner(inlineCard).shadowRoot;
     const win = inlineCard.shadowRoot.getElementById("window").getBoundingClientRect();
@@ -620,7 +641,6 @@
     const group = tileRoot.querySelector('hui-card-features[slot="features"]');
     const second = group.shadowRoot.querySelector(".divided");
     check("inline job", !!second && getComputedStyle(second).borderInlineStartStyle === "none", "the divider is gone from the second column");
-    check("inline job", group.shadowRoot.adoptedStyleSheets.length === 1, "removed from the feature group, once");
 
     // The card's height follows its content, in every case
     const sized = [inlineCard, camera, viewed, defaultCard, ...Object.values(layouts), ...Object.values(minimum)];

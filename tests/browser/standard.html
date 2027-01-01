@@ -16,7 +16,7 @@
 <div id="cards"></div>
 <pre id="report" data-result="running">running</pre>
 <script>
-  // The checks every card takes (STD-1 to STD-12), from the shared package
+  // The checks every card takes (STD-1 to STD-17), from the shared package
   runChecks(async () => {
     await standardChecks({
       product: "xTool",
@@ -39,6 +39,7 @@
       },
       // The time on a camera's photo
       ownColors: ".shot",
+      finishes: { dark: { style: { model: "p2_grey" } }, light: { style: { model: "f2_ultra_uv" } } },
       hass: makeHass({ "binary_sensor.f2_safety_key": "off" }),
       options: {
         style: ["model"],
